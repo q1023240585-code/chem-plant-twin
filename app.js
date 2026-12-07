@@ -70,6 +70,23 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 /* ========== 材质 ========== */
 const DS = THREE.DoubleSide;
+
+// 圆形点贴图：PointsMaterial 不给 map 时每个粒子渲染成硬边正方形，
+// 近景会看成"白色纸屑"。所有点粒子统一用这张径向渐变贴图，得到柔和的圆点。
+const DOT_TEX = (() => {
+  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(.35, 'rgba(255,255,255,.85)');
+  grd.addColorStop(.7, 'rgba(255,255,255,.28)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, s, s);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+
 const MAT = {
   steel:  new THREE.MeshStandardMaterial({ color: 0xb3bac4, metalness: .9, roughness: .32, side: DS, envMapIntensity: 1.35, emissive: 0x171c23, emissiveIntensity: .28 }),
   steelD: new THREE.MeshStandardMaterial({ color: 0x818890, metalness: .9, roughness: .44, side: DS, emissive: 0x1d232c, emissiveIntensity: .32 }),
@@ -265,11 +282,19 @@ function createSky() {
 
   const gc = document.createElement('canvas'); gc.width = gc.height = 256;
   const gg = gc.getContext('2d'), rg = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
-  rg.addColorStop(0, 'rgba(255,172,92,.22)'); rg.addColorStop(.35, 'rgba(220,100,50,.11)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  rg.addColorStop(0, 'rgba(255,172,92,.22)');
+  rg.addColorStop(.22, 'rgba(240,132,66,.14)');
+  rg.addColorStop(.45, 'rgba(198,88,44,.05)');
+  rg.addColorStop(.7, 'rgba(110,46,28,.008)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
   gg.fillStyle = rg; gg.fillRect(0, 0, 256, 256);
   const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, transparent: true, depthWrite: false, fog: false }));
-  glow.position.set(-820, 200, -980); glow.scale.set(900, 320, 1); scene.add(glow);
+  // 用加性混合：渐变外圈的 0 是"加 0"，不会留下一块半透明矩形边
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: gt, transparent: true, depthWrite: false, depthTest: false, fog: false,
+    blending: THREE.AdditiveBlending
+  }));
+  glow.position.set(-820, 200, -980); glow.scale.set(900, 320, 1); glow.renderOrder = -1; scene.add(glow);
 }
 
 /* ========== 地面 / 道路 ========== */
@@ -725,7 +750,7 @@ function createFluidizedBed() {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xc9c2a4, size: .28,
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ map: DOT_TEX, color: 0xc9c2a4, size: .28,
     transparent: true, opacity: .72, depthWrite: false, sizeAttenuation: true }));
   points.frustumCulled = false; g.add(points);
   bedParticles = { pos, meta, geo, yMin: 2.6, span: 21.2 };
@@ -1128,44 +1153,44 @@ function createSensors() {
 // 中枢大脑：厂内私有算力上的大参数模型。体量必须一眼压过小脑（小脑核半径 1.9，这里 5.0+）
 // 用三层同心结构读"参数规模"：实心内核（计算）+ 高密度皮层网格（参数）+ 外层骨架（容量）
 function createAICore() {
-  const g = new THREE.Group(); g.position.set(-2, 104, 4);
+  const g = new THREE.Group(); g.position.set(-2, 88, 4);
   // ① 实心内核：从内到外渐亮，避免"白炽灯泡"的一块死白
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(5.0, 2),
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(10.8, 2),
     new THREE.MeshBasicMaterial({ color: 0x7ae4ff, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(core);
   // ② 皮层网格：高密度六边形感，读作"参数在海量节点上分布"
-  const cortex = new THREE.Mesh(new THREE.IcosahedronGeometry(5.6, 2),
+  const cortex = new THREE.Mesh(new THREE.IcosahedronGeometry(12.2, 2),
     new THREE.MeshBasicMaterial({ color: 0xaef4ff, wireframe: true, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(cortex);
   // ③ 外层骨架：低密度大三角面，给出体积边界
-  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(8.2, 1),
+  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(17.6, 1),
     new THREE.MeshBasicMaterial({ color: 0x8fe8ff, wireframe: true, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(wire);
   // ④ 柔光罩：让内核有"往外发光"的渐变，而不是硬边球
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(7.0, 24, 16),
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(15.4, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x2f9fd8, transparent: true, opacity: .085, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(halo);
-  const halo2 = new THREE.Mesh(new THREE.SphereGeometry(10.5, 20, 14),
+  const halo2 = new THREE.Mesh(new THREE.SphereGeometry(22.8, 20, 14),
     new THREE.MeshBasicMaterial({ color: 0x1f6f9c, transparent: true, opacity: .045, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(halo2);
   // ⑤ 双环：轨道尺度拉开，读作"系统级"，与小脑的单窄环区分
-  const r1 = new THREE.Mesh(new THREE.TorusGeometry(11.5, .19, 6, 72),
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(24.5, .34, 6, 72),
     new THREE.MeshBasicMaterial({ color: 0x59d8ff, transparent: true, opacity: .62, blending: THREE.AdditiveBlending, depthWrite: false }));
   r1.rotation.x = 1.2; g.add(r1);
-  const r2 = new THREE.Mesh(new THREE.TorusGeometry(13.4, .12, 6, 72),
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(28.6, .22, 6, 72),
     new THREE.MeshBasicMaterial({ color: 0x8ef0c8, transparent: true, opacity: .36, blending: THREE.AdditiveBlending, depthWrite: false }));
   r2.rotation.x = .5; r2.rotation.y = .8; g.add(r2);
   // 向下投光
   // 投光锥只下探到塔顶以上（原 96 高、沉到地下，且穿塔身成一道楔形亮带）
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 5.2, 52, 24, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x3fb8e8, transparent: true, opacity: .026, blending: THREE.AdditiveBlending, depthWrite: false, side: DS }));
-  beam.position.y = -27; g.add(beam);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 11.5, 58, 28, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x3fb8e8, transparent: true, opacity: .03, blending: THREE.AdditiveBlending, depthWrite: false, side: DS }));
+  beam.position.y = -30; g.add(beam);
   // 轨道数据点
   const partGeo = new THREE.BufferGeometry();
   const N = 90, pp = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, r = 9.5 + Math.random() * 5.5; pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = (Math.random() - .5) * 9; pp[i * 3 + 2] = Math.sin(a) * r; }
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, r = 21 + Math.random() * 11; pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = (Math.random() - .5) * 19; pp[i * 3 + 2] = Math.sin(a) * r; }
   partGeo.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-  const parts = new THREE.Points(partGeo, new THREE.PointsMaterial({ color: 0x9df0ff, size: .95, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const parts = new THREE.Points(partGeo, new THREE.PointsMaterial({ map: DOT_TEX, color: 0x9df0ff, size: .95, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(parts);
   scene.add(g);
   aiCore = { g, core, cortex, wire, r1, r2, parts };
@@ -1213,7 +1238,7 @@ function createEdgeBrains() {
     for (let i = 0; i < N; i++) pp[i * 3 + 1] = i * 1.6;
     const trailGeo = new THREE.BufferGeometry();
     trailGeo.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-    const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
+    const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({ map: DOT_TEX,
       color: d.hue, size: .55, transparent: true, opacity: .5,
       blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
     }));
@@ -1224,7 +1249,7 @@ function createEdgeBrains() {
     const curve = new THREE.QuadraticBezierCurve3(
       new THREE.Vector3(d.x, d.y + 4, d.z),
       mid,
-      new THREE.Vector3(-2, 104, 4)
+      new THREE.Vector3(-2, 88, 4)
     );
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, .095, 5, false),
       new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .26, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -1234,27 +1259,50 @@ function createEdgeBrains() {
     const P = 46, dp = new Float32Array(P * 3);
     for (let i = 0; i < P; i++) { const p3 = curve.getPoint(i / (P - 1)); dp[i * 3] = p3.x; dp[i * 3 + 1] = p3.y; dp[i * 3 + 2] = p3.z; }
     const dGeo = new THREE.BufferGeometry(); dGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
-    const dots = new THREE.Points(dGeo, new THREE.PointsMaterial({
+    const dots = new THREE.Points(dGeo, new THREE.PointsMaterial({ map: DOT_TEX,
       color: d.hue, size: .7, transparent: true, opacity: .38,
       blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
     }));
     scene.add(dots);
 
-    // ★ 垂直锚线：从节点底端直落到设备顶，解决"小脑飘在空中"的观感
-    const anchor = new THREE.Mesh(
-      new THREE.CylinderGeometry(.07, .07, Math.max(.6, d.y - 2.6 - d.gy), 5),
-      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false }));
-    anchor.position.y = -(d.y - 2.6 - d.gy) / 2 - 2.6;
-    g.add(anchor);
-    // 落点圆环：贴在设备顶上，明确"装在这里"
-    const foot = new THREE.Mesh(new THREE.RingGeometry(.9, 1.5, 20),
-      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, side: DS, depthWrite: false }));
+    // ★ 安装结构：不能只有一根细光缆，否则近景就是"悬空的 UI 图标"。
+    //   给每个小脑做一套实体件：立杆（金属）+ 底座法兰 + 顶部抱箍，从设备顶把钱它托起来。
+    const drop = Math.max(1.2, d.y - 2.6 - d.gy);           // 节点底端到设备顶的距离
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(.16, .22, drop, 8),
+      new THREE.MeshStandardMaterial({ color: 0x8d949c, metalness: .85, roughness: .42, emissive: 0x161a1f, emissiveIntensity: .3 }));
+    mast.position.y = -drop / 2 - 2.6;
+    g.add(mast);
+    // 杆身上的走线管（细，贴着杆，读作线缆槽）
+    const conduit = new THREE.Mesh(
+      new THREE.CylinderGeometry(.055, .055, drop * .92, 5),
+      new THREE.MeshStandardMaterial({ color: 0x5d636a, metalness: .7, roughness: .55 }));
+    conduit.position.set(.22, -drop / 2 - 2.6, 0); g.add(conduit);
+    // 底座法兰：一块落在设备顶上的圆盘 + 一圈螺栓
+    const flange = new THREE.Mesh(
+      new THREE.CylinderGeometry(.95, 1.05, .3, 16),
+      new THREE.MeshStandardMaterial({ color: 0xa6adb5, metalness: .88, roughness: .38, emissive: 0x1a1f25, emissiveIntensity: .28 }));
+    flange.position.y = -drop - 2.6 + .15; g.add(flange);
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2;
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .42, 5), MAT.frame);
+      bolt.position.set(Math.cos(a) * .72, -drop - 2.6 + .28, Math.sin(a) * .72);
+      g.add(bolt);
+    }
+    // 顶部抱箍：把节点本体夹住，而不是让它自己飘着
+    const yoke = new THREE.Mesh(
+      new THREE.TorusGeometry(2.35, .13, 6, 24),
+      new THREE.MeshStandardMaterial({ color: 0x9aa2aa, metalness: .85, roughness: .4, emissive: 0x181d23, emissiveIntensity: .3 }));
+    yoke.rotation.x = Math.PI / 2; yoke.position.y = -2.55; g.add(yoke);
+    // 落点光晕：贴在设备顶上的一圈微光，把"装在这里"点明
+    const foot = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.75, 24),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, side: DS, depthWrite: false }));
     foot.rotation.x = -Math.PI / 2;
-    foot.position.set(0, -(d.y - d.gy), 0);
+    foot.position.set(0, -drop - 2.55, 0);
     g.add(foot);
 
     scene.add(g);
-    edgeBrains.push({ g, node, shell, ring, glow, trail, curve, dots, anchor, foot, ph: Math.random() * 6.28, hue: d.hue });
+    edgeBrains.push({ g, node, shell, ring, glow, trail, curve, dots, mast, foot, ph: Math.random() * 6.28, hue: d.hue });
   }
 }
 
@@ -1274,7 +1322,7 @@ function createScanRing() {
     pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = Math.sin(a) * r;
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x6fe0ff, size: .8, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: DOT_TEX, color: 0x6fe0ff, size: .8, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(pts);
   scene.add(g);
   scanRing = { g, pts };
@@ -1404,7 +1452,7 @@ function createDataPillars() {
     const N = 16, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), ph = [];
     for (let i = 0; i < N; i++) { pos[i * 3] = x; pos[i * 3 + 1] = i / N * h; pos[i * 3 + 2] = z; ph.push(i / N); }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: .85, transparent: true,
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: DOT_TEX, color: col, size: .85, transparent: true,
       opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
     pts.frustumCulled = false; scene.add(pts);
     pillars.push({ geo, pos, ph, h });
@@ -1588,7 +1636,7 @@ function createDataRain() {
     spd[i] = 14 + rnd() * 20; ph[i] = rnd();
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x8fe8ff, size: .45,
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: DOT_TEX, color: 0x8fe8ff, size: .45,
     transparent: true, opacity: .38, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
   pts.frustumCulled = false; scene.add(pts);
   fx.rain = { geo, pos, spd, N };
@@ -2436,7 +2484,7 @@ addEventListener('resize', () => {
       createLabel('火炬', 206, 140, -96, 'FLARE');
       createLabel('核心反应与分离', 8, 78, 6, 'REACTION & SEPARATION');   // 再抬高 10，避开小脑标签
       // 两级脑标注：中枢高、小脑贴各自装置，字体层级通过 y 高度和副标区分
-      createLabel('中枢大脑', -2, 142, 4, 'CENTRAL BRAIN · 全端侧', true);   // 球体半径 5、外骨架 8.2，标签抬到 y=142 才不压本体
+      createLabel('中枢大脑', -2, 158, 4, 'CENTRAL BRAIN · 全端侧', true);   // 内核 10.8 / 外骨架 17.6 / 光罩 22.8，标签须抬到 y=186 以上
       // 小脑标签直接从 EDGE_DEFS 生成：位置与 3D 节点共用同一份数据，改坐标不会漏改标签
       for (const d of EDGE_DEFS) {
         createLabel(d.name, d.x, d.y + 14, d.z, 'EDGE · ' + d.sub.split('· ')[1]);
