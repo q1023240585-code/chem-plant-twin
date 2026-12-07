@@ -1073,7 +1073,7 @@ function createSiteDetail() {
 }
 
 /* ========== 智能化层 ========== */
-const statusRings = [], sensorGroups = [], drones = [], arcs = [];
+const statusRings = [], sensorGroups = [], drones = [], arcs = [], edgeBrains = [];
 let scanRing = null, aiCore = null;
 
 function addStatusRing(x, z, r, color) {
@@ -1125,23 +1125,35 @@ function createSensors() {
   for (const [x, z, r, c] of rings) addStatusRing(x, z, r, c);
 }
 
-// AI 核心：悬浮的全厂智能中枢
+// 中枢大脑：厂内私有算力上的大参数模型。体量必须一眼压过小脑（小脑核半径 1.9，这里 5.0+）
+// 用三层同心结构读"参数规模"：实心内核（计算）+ 高密度皮层网格（参数）+ 外层骨架（容量）
 function createAICore() {
   const g = new THREE.Group(); g.position.set(-2, 104, 4);
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(4.4, 1),
-    new THREE.MeshBasicMaterial({ color: 0x66dcff, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // ① 实心内核：从内到外渐亮，避免"白炽灯泡"的一块死白
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(5.0, 2),
+    new THREE.MeshBasicMaterial({ color: 0x7ae4ff, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(core);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(7.4, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0x2f9fd8, transparent: true, opacity: .1, blending: THREE.AdditiveBlending, depthWrite: false }));
-  g.add(halo);
-  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(6.8, 1),
-    new THREE.MeshBasicMaterial({ color: 0x8fe8ff, wireframe: true, transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // ② 皮层网格：高密度六边形感，读作"参数在海量节点上分布"
+  const cortex = new THREE.Mesh(new THREE.IcosahedronGeometry(5.6, 2),
+    new THREE.MeshBasicMaterial({ color: 0xaef4ff, wireframe: true, transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(cortex);
+  // ③ 外层骨架：低密度大三角面，给出体积边界
+  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(8.2, 1),
+    new THREE.MeshBasicMaterial({ color: 0x8fe8ff, wireframe: true, transparent: true, opacity: .2, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(wire);
-  const r1 = new THREE.Mesh(new THREE.TorusGeometry(9.2, .16, 6, 64),
-    new THREE.MeshBasicMaterial({ color: 0x59d8ff, transparent: true, opacity: .65, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // ④ 柔光罩：让内核有"往外发光"的渐变，而不是硬边球
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(7.0, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0x2f9fd8, transparent: true, opacity: .085, blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(halo);
+  const halo2 = new THREE.Mesh(new THREE.SphereGeometry(10.5, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0x1f6f9c, transparent: true, opacity: .045, blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(halo2);
+  // ⑤ 双环：轨道尺度拉开，读作"系统级"，与小脑的单窄环区分
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(11.5, .19, 6, 72),
+    new THREE.MeshBasicMaterial({ color: 0x59d8ff, transparent: true, opacity: .62, blending: THREE.AdditiveBlending, depthWrite: false }));
   r1.rotation.x = 1.2; g.add(r1);
-  const r2 = new THREE.Mesh(new THREE.TorusGeometry(10.8, .1, 6, 64),
-    new THREE.MeshBasicMaterial({ color: 0x8ef0c8, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(13.4, .12, 6, 72),
+    new THREE.MeshBasicMaterial({ color: 0x8ef0c8, transparent: true, opacity: .36, blending: THREE.AdditiveBlending, depthWrite: false }));
   r2.rotation.x = .5; r2.rotation.y = .8; g.add(r2);
   // 向下投光
   // 投光锥只下探到塔顶以上（原 96 高、沉到地下，且穿塔身成一道楔形亮带）
@@ -1150,13 +1162,100 @@ function createAICore() {
   beam.position.y = -27; g.add(beam);
   // 轨道数据点
   const partGeo = new THREE.BufferGeometry();
-  const N = 60, pp = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, r = 11 + Math.random() * 4; pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = (Math.random() - .5) * 8; pp[i * 3 + 2] = Math.sin(a) * r; }
+  const N = 90, pp = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, r = 9.5 + Math.random() * 5.5; pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = (Math.random() - .5) * 9; pp[i * 3 + 2] = Math.sin(a) * r; }
   partGeo.setAttribute('position', new THREE.BufferAttribute(pp, 3));
-  const parts = new THREE.Points(partGeo, new THREE.PointsMaterial({ color: 0x9df0ff, size: .9, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const parts = new THREE.Points(partGeo, new THREE.PointsMaterial({ color: 0x9df0ff, size: .95, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
   g.add(parts);
   scene.add(g);
-  aiCore = { g, core, wire, r1, r2, parts };
+  aiCore = { g, core, cortex, wire, r1, r2, parts };
+}
+
+/* ---- 端侧小脑：贴在关键设备旁的小参数模型，体量明显小于中枢 ---- */
+// 每个小脑 = 一个小的八面体核 + 单环 + 一条垂到设备的锚线 + 一条向上汇入中枢的数据弧
+// 坐标必须落在真实设备上方（否则近景看是"插在空地上的水晶"）：
+//   反应器/流化床 x≈8~10；精馏塔 x=16 与 x=29；换热器组 (38,15)/(22,15)；冷却塔 (150,-78)；控制室 (-62,42)
+const EDGE_DEFS = [
+  { name: '反应器小脑', sub: 'R-201 · 1.5B', x: -10, y: 30, z: 8,   gy: 22, hue: 0x7ef0c0 },
+  { name: '精馏塔小脑', sub: 'T-101 · 2B',    x: 40,  y: 40, z: -12, gy: 34, hue: 0x7ef0c0 },
+  { name: '压缩机小脑', sub: 'C-301 · 1B',    x: 58,  y: 26, z: -30, gy: 16, hue: 0x8fd8ff },
+  { name: '换热网络小脑', sub: 'E-401 · 0.8B', x: 38,  y: 22, z: 15,  gy: 13, hue: 0x8fd8ff },   // 落在卧式换热器组正上方
+  { name: '公用工程小脑', sub: 'UTL · 1.5B',  x: 150, y: 30, z: -78, gy: 22, hue: 0xffd88f },   // 落在冷却塔顶
+  { name: '安全报警小脑', sub: 'SIS · 1B',    x: -26, y: 26, z: 24,  gy: 14, hue: 0xffb08f },   // 挂在核心区旁的辅助设施上（控制室太靠左，竖屏会被裁）
+];
+
+function createEdgeBrains() {
+  for (const d of EDGE_DEFS) {
+    const g = new THREE.Group(); g.position.set(d.x, d.y, d.z);
+
+    // 核心：小八面体（体积约为中枢内核的 1/6，直观读出"参数量小"）
+    const node = new THREE.Mesh(new THREE.OctahedronGeometry(1.9, 0),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .88, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(node);
+
+    // 外层菱形线框
+    const shell = new THREE.Mesh(new THREE.OctahedronGeometry(2.9, 0),
+      new THREE.MeshBasicMaterial({ color: d.hue, wireframe: true, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(shell);
+
+    // 窄环：只转一圈（区别于中枢的双环）
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.0, .075, 5, 40),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = 1.3; g.add(ring);
+
+    // 光晕
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(4.6, 14, 10),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .055, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(glow);
+
+    // 向上汇入中枢的数据链（点数少、细，区别于中枢的数据雨）
+    const N = 5, pp = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) pp[i * 3 + 1] = i * 1.6;
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+    const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
+      color: d.hue, size: .55, transparent: true, opacity: .5,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    }));
+    trail.position.y = 4.2; g.add(trail);
+
+    // 到中枢的连线：一条细弧，表明"归中枢统辖"
+    const mid = new THREE.Vector3((d.x - 2) * .5, Math.max(d.y, 104) * .72 + 18, (d.z - 4) * .5);
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(d.x, d.y + 4, d.z),
+      mid,
+      new THREE.Vector3(-2, 104, 4)
+    );
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, .095, 5, false),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .26, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(tube);
+
+    // 沿弧线跑的数据包：读作"小脑在向大脑上报"，这是两级架构的核心动作
+    const P = 46, dp = new Float32Array(P * 3);
+    for (let i = 0; i < P; i++) { const p3 = curve.getPoint(i / (P - 1)); dp[i * 3] = p3.x; dp[i * 3 + 1] = p3.y; dp[i * 3 + 2] = p3.z; }
+    const dGeo = new THREE.BufferGeometry(); dGeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+    const dots = new THREE.Points(dGeo, new THREE.PointsMaterial({
+      color: d.hue, size: .7, transparent: true, opacity: .38,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    }));
+    scene.add(dots);
+
+    // ★ 垂直锚线：从节点底端直落到设备顶，解决"小脑飘在空中"的观感
+    const anchor = new THREE.Mesh(
+      new THREE.CylinderGeometry(.07, .07, Math.max(.6, d.y - 2.6 - d.gy), 5),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .4, blending: THREE.AdditiveBlending, depthWrite: false }));
+    anchor.position.y = -(d.y - 2.6 - d.gy) / 2 - 2.6;
+    g.add(anchor);
+    // 落点圆环：贴在设备顶上，明确"装在这里"
+    const foot = new THREE.Mesh(new THREE.RingGeometry(.9, 1.5, 20),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, side: DS, depthWrite: false }));
+    foot.rotation.x = -Math.PI / 2;
+    foot.position.set(0, -(d.y - d.gy), 0);
+    g.add(foot);
+
+    scene.add(g);
+    edgeBrains.push({ g, node, shell, ring, glow, trail, curve, dots, anchor, foot, ph: Math.random() * 6.28, hue: d.hue });
+  }
 }
 
 // 数字孪生扫描环：上下扫掠的雷达圈
@@ -1498,9 +1597,9 @@ function createDataRain() {
 function createAIFX2() { createAIThoughtPulses(); createHoloBases(); createDataRain(); }
 /* ========== 设备标签 ========== */
 const labels = [];
-function createLabel(text, x, y, z, sub = '') {
+function createLabel(text, x, y, z, sub = '', big = false) {
   // 按实测文字宽度生成画布，sprite 宽高比跟着内容走——中英文都不会被裁断
-  const H = 128, F1 = 32, F2 = 19, PAD = 34;
+  const H = 128, F1 = big ? 44 : 32, F2 = big ? 22 : 19, PAD = 34;
   const meas = document.createElement('canvas').getContext('2d');
   meas.font = `600 ${F1}px "Microsoft YaHei",sans-serif`; const w1 = meas.measureText(text).width;
   meas.font = `400 ${F2}px "Bahnschrift","Segoe UI",sans-serif`; const w2 = sub ? meas.measureText(sub).width : 0;
@@ -1508,32 +1607,36 @@ function createLabel(text, x, y, z, sub = '') {
   const W = Math.max(384, boxW + 40);
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  g.fillStyle = 'rgba(5,16,32,.72)';
+  // 中枢大脑用暖金描边+更实的底，与端侧小脑的青蓝冷色区分开
+  g.fillStyle = big ? 'rgba(30,20,8,.86)' : 'rgba(5,16,32,.72)';
   g.beginPath(); g.roundRect((W - boxW) / 2, 14, boxW, sub ? 96 : 64, 8); g.fill();
-  g.strokeStyle = 'rgba(90,205,255,.5)'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = 'rgba(170,230,255,.96)'; g.font = `600 ${F1}px "Microsoft YaHei",sans-serif`;
+  g.strokeStyle = big ? 'rgba(255,205,110,.85)' : 'rgba(90,205,255,.5)'; g.lineWidth = big ? 3 : 2; g.stroke();
+  g.fillStyle = big ? 'rgba(255,232,170,.99)' : 'rgba(170,230,255,.96)';
+  g.font = `600 ${F1}px "Microsoft YaHei",sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, W / 2, sub ? 48 : 46);
-  if (sub) { g.fillStyle = 'rgba(118,168,208,.85)'; g.font = `400 ${F2}px "Bahnschrift","Segoe UI",sans-serif`; g.fillText(sub, W / 2, 88); }
+  if (sub) { g.fillStyle = big ? 'rgba(235,200,140,.9)' : 'rgba(118,168,208,.85)'; g.font = `400 ${F2}px "Bahnschrift","Segoe UI",sans-serif`; g.fillText(sub, W / 2, 88); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
   sp.position.set(x, y, z);
-  sp.scale.set(7.4 * W / H, 7.4, 1); sp.renderOrder = 9;
+  const base = big ? 11.5 : 7.4;
+  sp.scale.set(base * W / H, base, 1); sp.renderOrder = 9;
+  sp.userData.baseW = base * W / H; sp.userData.baseH = base;   // 供每帧按距离做屏幕恒定缩放
   scene.add(sp); labels.push(sp);
 
   // 引线 + 锚点：让标签明确指向下方设备（否则远看是"悬在空中的小牌"）
-  const leadLen = Math.min(12, Math.max(6, y * .22));
-  const pts = [new THREE.Vector3(x, y - 3.7, z), new THREE.Vector3(x, y - 3.7 - leadLen, z)];
+  const leadLen = Math.min(big ? 16 : 12, Math.max(6, y * .22));
+  const pts = [new THREE.Vector3(x, y - base / 2 + .2, z), new THREE.Vector3(x, y - base / 2 - leadLen, z)];
   const lead = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: 0x6fd0f5, transparent: true, opacity: .5,
+    new THREE.LineBasicMaterial({ color: big ? 0xffcd6e : 0x6fd0f5, transparent: true, opacity: big ? .72 : .5,
       depthWrite: false, depthTest: false, fog: false }));
   lead.renderOrder = 8; scene.add(lead);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(.34, 8, 6),
-    new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: .85,
+    new THREE.MeshBasicMaterial({ color: big ? 0xffe2a0 : 0x9fe8ff, transparent: true, opacity: .85,
       depthWrite: false, depthTest: false, fog: false }));
   dot.renderOrder = 8;
-  dot.position.set(x, y - 3.7 - leadLen, z); scene.add(dot);
+  dot.position.set(x, y - base / 2 - leadLen, z); scene.add(dot);
 }
 
 /* ========== 数字面板（高清 Canvas UI） ========== */
@@ -1641,7 +1744,7 @@ function panelKPI(seed) {
   const rows = [['负荷均衡度', .91, '#4cd0ff'], ['装置平稳率', .96, '#38e07d'], ['单位能耗', .72, '#ffc266']];
   g.textAlign = 'left';
   rows.forEach(([name, v, col], i) => {
-    const y = 456 + i * 38;
+    const y = 448 + i * 34;
     g.fillStyle = 'rgba(126,172,204,.9)'; g.font = '400 24px "Microsoft YaHei",sans-serif';
     g.fillText(name, 62, y);
     g.fillStyle = 'rgba(60,120,160,.25)'; rr(g, 236, y - 9, 520, 14, 7); g.fill();
@@ -1649,6 +1752,22 @@ function panelKPI(seed) {
     g.fillStyle = col; g.textAlign = 'right'; g.font = '600 24px "Bahnschrift",sans-serif';
     g.fillText((v * 100).toFixed(1) + '%', 962, y); g.textAlign = 'left';
   });
+  // 底部：两级脑健康度（一长一短两条，直观读出"1 大 + N 小"）
+  g.fillStyle = 'rgba(9,30,52,.8)'; rr(g, 62, 540, 900, 26, 13); g.fill();
+  g.strokeStyle = 'rgba(90,200,250,.28)'; g.lineWidth = 1.4; g.stroke();
+  // 大脑：占 1 段
+  g.fillStyle = 'rgba(80,200,255,.85)'; rr(g, 70, 546, 92, 14, 7); g.fill();
+  g.fillStyle = 'rgba(150,235,255,.98)'; g.font = '600 20px "Microsoft YaHei",sans-serif';
+  g.textAlign = 'left'; g.fillText('大脑 1', 168, 558);
+  // 小脑：6 段小方块
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = 'rgba(126,240,192,.8)';
+    rr(g, 258 + i * 34, 546, 26, 14, 5); g.fill();
+  }
+  g.fillStyle = 'rgba(126,240,192,.95)'; g.font = '600 20px "Microsoft YaHei",sans-serif';
+  g.fillText('端侧小脑 6/6 在线', 468, 558);
+  g.fillStyle = 'rgba(110,160,196,.8)'; g.font = '400 20px "Microsoft YaHei",sans-serif';
+  g.textAlign = 'right'; g.fillText('全端侧 · 数据不出厂', 954, 558);
   return c;
 }
 
@@ -1690,28 +1809,34 @@ function panelTrend(seed) {
   return c;
 }
 
-// ③ AI 智能体诊断
+// ③ 两级脑协同诊断
 function panelAgent(seed) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
   const g = c.getContext('2d');
-  panelChrome(g, '智能体诊断 · R-201', 'AGENT', '推理中', '#ffc266');
-  // 左：推理链
+  panelChrome(g, '两级脑协同 · R-201', 'BRAIN', '小脑→大脑', '#ffc266');
+  // 左：推理链（小脑在前，大脑在后——体现分诊方向）
   const steps = [
-    ['检索工艺知识库', '3,842 条 · 命中 17 篇', '#38e07d', 'done'],
-    ['匹配历史工况', '相似度 0.94 · 6 个案例', '#38e07d', 'done'],
-    ['调用流程模拟器', 'Aspen 复算 ×3 · 收敛', '#38e07d', 'done'],
-    ['生成操作建议', '待工程师确认', '#ffc266', 'run'],
+    ['小脑 · 反应器', '热点评分 0.87 · 转化率偏差', '#7ef0c0', 'done'],
+    ['小脑 · 精馏塔', '塔压上行 · 回流比偏低', '#7ef0c0', 'done'],
+    ['大脑 · 跨环节耦合', '判定同一根因 · 置信 94.2%', '#ffc266', 'run'],
+    ['大脑 · 模拟器复算', 'Aspen ×3 收敛 · 待批准', '#5aa8d8', 'wait'],
   ];
   g.textAlign = 'left';
   steps.forEach(([t, s, col, st], i) => {
     const y = 132 + i * 96;
     // 连接线
     if (i < steps.length - 1) { g.strokeStyle = 'rgba(90,180,230,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(52, y + 16); g.lineTo(52, y + 96); g.stroke(); }
-    // 节点
-    g.fillStyle = st === 'done' ? col : 'rgba(255,194,102,.15)';
-    g.beginPath(); g.arc(52, y + 4, st === 'done' ? 11 : 13, 0, 7); g.fill();
-    if (st === 'run') { g.strokeStyle = col; g.lineWidth = 3; g.stroke(); }
-    if (st === 'done') { g.strokeStyle = '#03121f'; g.lineWidth = 3; g.beginPath(); g.moveTo(46, y + 4); g.lineTo(50, y + 9); g.lineTo(59, y - 3); g.stroke(); }
+    // 节点：小脑用菱形，大脑用圆（形态区分两级）
+    g.fillStyle = st === 'done' ? col : (st === 'run' ? 'rgba(255,194,102,.9)' : 'rgba(255,194,102,.15)');
+    if (i < 2) {   // 小脑：菱形
+      g.save(); g.translate(52, y + 4); g.rotate(Math.PI / 4);
+      g.fillRect(-8, -8, 16, 16); g.restore();
+      g.strokeStyle = '#7ef0c0'; g.lineWidth = 2;
+      g.save(); g.translate(52, y + 4); g.rotate(Math.PI / 4); g.strokeRect(-8, -8, 16, 16); g.restore();
+    } else {       // 大脑：圆
+      g.beginPath(); g.arc(52, y + 4, st === 'run' ? 13 : 11, 0, 7); g.fill();
+      if (st === 'run') { g.strokeStyle = col; g.lineWidth = 3; g.stroke(); }
+    }
     g.fillStyle = 'rgba(178,222,246,.96)'; g.font = '500 26px "Microsoft YaHei",sans-serif';
     g.fillText(t, 82, y + 4);
     g.fillStyle = 'rgba(104,158,196,.85)'; g.font = '400 24px "Microsoft YaHei",sans-serif';
@@ -1721,11 +1846,11 @@ function panelAgent(seed) {
   g.fillStyle = 'rgba(9,30,52,.85)'; rr(g, 470, 116, 508, 246, 10); g.fill();
   g.strokeStyle = 'rgba(90,200,250,.3)'; g.lineWidth = 1.6; g.stroke();
   g.fillStyle = 'rgba(120,200,240,.9)'; g.font = '400 24px "Microsoft YaHei",sans-serif';
-  g.fillText('模型置信度', 494, 150);
+  g.fillText('大脑综合置信度', 494, 150);
   g.fillStyle = 'rgba(150,240,255,.98)'; g.font = '600 54px "Bahnschrift",sans-serif';
   g.fillText('94.2', 494, 208); g.font = '400 24px "Bahnschrift",sans-serif'; g.fillText('%', 610, 205);
   // 置信条
-  ['数据充分性', '模型一致度', '外推风险'].forEach((n, i) => {
+  ['小脑数据充分性', '两级判断一致度', '外推风险'].forEach((n, i) => {
     const y = 246 + i * 40, v = [.93, .96, .18][i];
     g.fillStyle = 'rgba(110,160,200,.85)'; g.font = '400 24px "Microsoft YaHei",sans-serif';
     g.fillText(n, 494, y);
@@ -1738,12 +1863,12 @@ function panelAgent(seed) {
   g.fillStyle = 'rgba(18,58,40,.9)'; rr(g, 470, 386, 508, 150, 10); g.fill();
   g.strokeStyle = 'rgba(70,220,150,.55)'; g.lineWidth = 1.8; g.stroke();
   g.fillStyle = 'rgba(110,240,175,.95)'; g.font = '600 24px "Microsoft YaHei",sans-serif';
-  g.fillText('建议操作', 494, 416);
+  g.fillText('建议操作 · 待 setpoint 批准门', 494, 416);
   g.fillStyle = 'rgba(210,240,228,.96)'; g.font = '400 23px "Microsoft YaHei",sans-serif';
   g.fillText('将 R-201 回流量提高 2.4%，压低塔顶温', 494, 452);
   g.fillText('度偏差；预计转化率 +0.6%，能耗 −1.1%', 494, 484);
   g.fillStyle = 'rgba(120,180,170,.85)'; g.font = '400 24px "Microsoft YaHei",sans-serif';
-  g.fillText('依据: 案例 #A-2207 / P-114 / 模拟器复算', 494, 516);
+  g.fillText('证据: 小脑×2 / 案例 #A-2207 / 模拟器复算', 494, 516);
   return c;
 }
 
@@ -1917,6 +2042,25 @@ function createPanels() {
     paintPanel(cv, PANEL_KINDS[i], 3 + i * 7);
     window.__panelCanvases.push({ cv, kind: PANEL_KINDS[i], seed: 3 + i * 7, idx: i });
   }
+
+  // ★ 按实际可用高度决定显示几块：面板宽 332、高宽比 484/860，加 9px 间距
+  //   逐块累加，放不下就不再显示——比 CSS 断点可靠（断点不知道字体缩放和实际宽高）
+  function fitPanels() {
+    if (!dock) return;
+    const dockTop = dock.getBoundingClientRect().top;
+    const avail = innerHeight - dockTop - 16;          // 留 16px 下边距
+    const dockW = dock.clientWidth || 332;
+    const blkH = dockW * (484 / 860) + 9;
+    // 窄屏（手机竖屏）最多两块，宽屏最多三块——面板是辅助信息，不该占满屏
+    const cap = innerWidth < 700 ? 2 : 3;
+    const fit = Math.min(cap, Math.max(1, Math.floor((avail + 9) / blkH)));
+    for (const { cv, idx } of window.__panelCanvases) {
+      cv.style.display = idx < fit ? 'block' : 'none';
+    }
+  }
+  fitPanels();
+  addEventListener('resize', fitPanels);
+
   // 每 8 秒刷新一块面板，制造"实时刷新"的感觉（数据是程序化的，但刷新节奏真实）
   let rot = 0;
   setInterval(() => {
@@ -2029,6 +2173,14 @@ function updateAnimations(dt, t) {
   // 标签轻微浮动
   for (let i = 0; i < labels.length; i++) labels[i].position.y += Math.sin(t * .9 + i) * dt * .06;
 
+  // 标签屏幕恒定大小：按相机距离反向缩放，避免近景时标签糊满屏幕
+  // （限定 0.5–1.9 倍，远了也别小到看不清、近了别大到挡住装置）
+  for (const sp of labels) {
+    const d = camera.position.distanceTo(sp.position);
+    const k = Math.max(.5, Math.min(1.9, d / 340));
+    sp.scale.set(sp.userData.baseW * k, sp.userData.baseH * k, 1);
+  }
+
   // 数据弧脉冲
   if (arcPulses) {
     const { mesh, per } = arcPulses; let k = 0;
@@ -2052,13 +2204,38 @@ function updateAnimations(dt, t) {
   // 状态环呼吸
   for (const r of statusRings) r.material.opacity = .16 + (Math.sin(t * 1.4 + r.userData.ph) * .5 + .5) * .3;
 
-  // AI 核心
+  // 中枢大脑
   if (aiCore) {
     aiCore.core.rotation.y += dt * .3; aiCore.core.rotation.x += dt * .12;
+    aiCore.cortex.rotation.y -= dt * .55; aiCore.cortex.rotation.z += dt * .3;   // 皮层自转，读作"参数在高维空间里转"
     aiCore.wire.rotation.y -= dt * .18; aiCore.wire.rotation.z += dt * .08;
     aiCore.r1.rotation.z += dt * .5; aiCore.r2.rotation.z -= dt * .35;
     const s = 1 + Math.sin(t * 1.8) * .05; aiCore.core.scale.setScalar(s);
     aiCore.parts.rotation.y += dt * .22;
+  }
+  // 端侧小脑：慢速自转 + 呼吸，明显比中枢"安静"，体现它们是常驻而不是在密集推理
+  for (const b of edgeBrains) {
+    b.node.rotation.y += dt * .22; b.node.rotation.x += dt * .09;
+    b.shell.rotation.y -= dt * .13;
+    b.ring.rotation.z += dt * .3;
+    const k = 1 + Math.sin(t * 1.1 + b.ph) * .07;
+    b.node.scale.setScalar(k);
+    // 光晕偶尔"亮一下"，模拟小脑上报（WARN 级）
+    const pulse = Math.max(0, Math.sin(t * .7 + b.ph * 2.3) - .88) / .12;
+    b.glow.material.opacity = .05 + pulse * .16;
+    b.trail.position.y = 4.2 + (Math.sin(t * 1.6 + b.ph) * .5 + .5) * 1.4;
+    // 数据包沿弧线向中枢流动：每帧把点往前推一小段，读作"上报中"
+    if (b.curve && b.dots) {
+      const P = b.dots.geometry.attributes.position.array.length / 3;
+      const base = (t * .11 + b.ph * .16) % 1;
+      const arr = b.dots.geometry.attributes.position.array;
+      for (let i = 0; i < P; i++) {
+        const u = (base + i / P) % 1;
+        const p3 = b.curve.getPoint(u);
+        arr[i * 3] = p3.x; arr[i * 3 + 1] = p3.y; arr[i * 3 + 2] = p3.z;
+      }
+      b.dots.geometry.attributes.position.needsUpdate = true;
+    }
   }
   // 扫描环上下扫掠
   if (scanRing) {
@@ -2193,12 +2370,13 @@ function updateAnimations(dt, t) {
 
 /* ========== HUD ========== */
 const AGENT_MSGS = [
-  '全厂 <b>3,842</b> 个测点接入 · 数据完整率 <b>99.2%</b>',
-  'R-201 反应器温度偏差 <b>+1.2°C</b> · 智能体已给出回流量建议',
-  'P-2103A 轴承振动趋势异常 · <b>预测 26h</b> 后越限 · 已列入检修建议',
-  '常减压 T-101 塔板效率模型更新 · 与在线分析仪偏差 <b>&lt;0.8%</b>',
-  '乙烯裂解炉群热效率优化 · 单耗下降 <b>1.4%</b> · 年化节约 <b>¥2,180 万</b>',
-  '知识库检索命中 <b>17</b> 篇工艺文档 · 推理链路完整可追溯',
+  '<b>中枢大脑</b> · 1 套主用 + 1 套热备 · 全端侧部署，数据不出厂',
+  '<b>端侧小脑 6/6 在线</b> · 反应器 / 精馏塔 / 压缩机 / 换热网络 / 公用工程 / 安全报警',
+  '小脑 R-201 上报 <b>WARN</b> · 热点评分 0.87 · 已转大脑跨环节耦合判定',
+  '<b>大脑</b> 联合两小脑证据 · 判定同一根因 · 置信 94.2% · 待 setpoint 批准门',
+  '小脑 P-2103A 振动趋势异常 · <b>预测 26h</b> 后越限 · 大脑已排入检修建议',
+  '断脑测试通过 · 切断大脑后 6 个小脑均保持监测 · 本环节安全指标无下降',
+  '全厂 <b>3,842</b> 个测点接入 · 小脑只加载本环节知识切片 · 大脑承载全库 RAG',
 ];
 let hudT = 0, hudI = 0;
 const hudEl = document.getElementById('agentmsg');
@@ -2243,7 +2421,7 @@ addEventListener('resize', () => {
     ['架设全厂管廊', createRacks],
     ['布置厂区细节 · 罐车 / 泛光灯 / 装卸区', createSiteDetail],
     ['接入数字孪生 · 传感器 / 扫描 / AI 中枢 / 特效层', () => {
-      createSensors(); createAICore(); createScanRing(); createDrones();
+      createSensors(); createAICore(); createEdgeBrains(); createScanRing(); createDrones();
       arcPulses = createArcs(); createRoadFlows();
       createAIFX(); createAIFX2();
     }],
@@ -2256,7 +2434,13 @@ addEventListener('resize', () => {
       createLabel('公用工程', 176, 74, -56, 'UTILITIES');
       createLabel('中央控制室', -62, 32, 42, 'CCR');
       createLabel('火炬', 206, 140, -96, 'FLARE');
-      createLabel('核心反应与分离', 8, 68, 6, 'REACTION & SEPARATION');   // 抬高并右移，避免近景压住反应器
+      createLabel('核心反应与分离', 8, 78, 6, 'REACTION & SEPARATION');   // 再抬高 10，避开小脑标签
+      // 两级脑标注：中枢高、小脑贴各自装置，字体层级通过 y 高度和副标区分
+      createLabel('中枢大脑', -2, 142, 4, 'CENTRAL BRAIN · 全端侧', true);   // 球体半径 5、外骨架 8.2，标签抬到 y=142 才不压本体
+      // 小脑标签直接从 EDGE_DEFS 生成：位置与 3D 节点共用同一份数据，改坐标不会漏改标签
+      for (const d of EDGE_DEFS) {
+        createLabel(d.name, d.x, d.y + 14, d.z, 'EDGE · ' + d.sub.split('· ')[1]);
+      }
     }],
     ['绑定交互', () => controls.update()],
   ];
