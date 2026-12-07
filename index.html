@@ -141,42 +141,60 @@
     if (n && document.getElementById('loader')) n.style.display = 'block';
   }, 3500);
 
-  // 按字节显示引擎下载进度：手机弱网时至少能看到"正在动"
+  // 并行下载、按序执行：四个文件同时发起请求（省掉 4 次串行首字节等待），
+  // 下载完成后严格按 three → orbit → room → app 的顺序 eval，保证依赖成立。
   (function () {
     var FILES = ['three.min.js', 'orbit.min.js', 'room.min.js', 'app.js'];
-    var W = [0.84, 0.04, 0.005, 0.115];   // 各文件占总量比重（预先量过）
-    var i = 0;
+    // 各文件压缩后大小占比，用来加权总进度
+    var W = [0.79, 0.07, 0.01, 0.13];
+    var TOTAL_W = W.reduce(function (a, b) { return a + b; }, 0);
     var bar = document.querySelector('#bar > i');
     var step = document.getElementById('step');
-
-    function loadNext() {
-      if (i >= FILES.length) return;
-      var idx = i;
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', FILES[idx], true);
-      xhr.onprogress = function (e) {
-        var frac = e.lengthComputable ? e.loaded / e.total : 0;
-        var before = W.slice(0, idx).reduce(function (a, b) { return a + b; }, 0);
-        setBar((before + W[idx] * frac) * 100);
-      };
-      xhr.onload = function () {
-        try { (0, eval)(xhr.responseText); } catch (err) {
-          step.textContent = '加载失败：' + FILES[idx];
-          console.error(err);
-          return;
-        }
-        i++;
-        loadNext();
-      };
-      xhr.onerror = function () { step.textContent = '网络中断，请刷新重试'; };
-      xhr.send();
-    }
+    var buf = new Array(FILES.length), got = new Array(FILES.length).fill(0);
+    var loaded = new Array(FILES.length).fill(false);
+    var next = 0;
 
     function setBar(pct) {
       if (bar) bar.style.width = Math.min(99, pct) + '%';
     }
 
-    loadNext();
+    function repaint() {
+      var p = 0;
+      for (var k = 0; k < FILES.length; k++) {
+        var frac = loaded[k] ? 1 : (buf[k] && buf[k].total ? got[k] / buf[k].total : 0);
+        p += W[k] * frac;
+      }
+      setBar(p / TOTAL_W * 100);
+    }
+
+    // 依次执行已就绪的文件
+    function flush() {
+      while (next < FILES.length && loaded[next]) {
+        try { (0, eval)(buf[next]); } catch (err) {
+          step.textContent = '加载失败：' + FILES[next];
+          console.error(err);
+          return;
+        }
+        next++;
+        repaint();
+      }
+      if (next >= FILES.length) setBar(100);
+    }
+
+    FILES.forEach(function (f, idx) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', f, true);
+      xhr.onprogress = function (e) {
+        if (e.lengthComputable) { got[idx] = e.loaded; buf[idx] = { total: e.total }; repaint(); }
+      };
+      xhr.onload = function () {
+        buf[idx] = xhr.responseText;
+        loaded[idx] = true;
+        flush();
+      };
+      xhr.onerror = function () { step.textContent = '网络中断，请刷新重试'; };
+      xhr.send();
+    });
   })();
 </script>
 
