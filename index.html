@@ -31,11 +31,11 @@
   .kpi .v small { font-size: 10px; color: #5f8db3; margin-left: 3px; }
   .kpi.warn .v { color: #ffc266; text-shadow: 0 0 14px rgba(255,170,60,.4); }
 
-  #legend { position: absolute; left: 26px; bottom: 26px; padding: 11px 16px; display: flex; gap: 18px;
+  #legend { position: absolute; left: 340px; bottom: 26px; padding: 10px 15px; display: flex; gap: 16px;
     font-size: 10.5px; color: #8fb4d4; letter-spacing: 1px; }
   #legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 
-  #agentbar { position: absolute; right: 26px; bottom: 26px; width: 310px; padding: 12px 16px 13px; }
+  #agentbar { position: absolute; left: 26px; bottom: 26px; width: 300px; padding: 11px 15px 12px; }
   #agentbar .t { font-size: 10px; color: #6f9dc4; letter-spacing: 1.6px; display: flex; justify-content: space-between; }
   #agentbar .t em { font-style: normal; color: #38e07d; }
   #agentbar .m { margin-top: 8px; font-size: 11.5px; color: #c3dcf2; line-height: 1.55; min-height: 34px; }
@@ -46,10 +46,30 @@
     #agentbar { display: none; }
     #brand { left: 14px; top: 14px; padding: 10px 14px 9px; }
     #brand h1 { font-size: 14px; letter-spacing: 1.6px; }
+    #caption { bottom: 40px !important; left: 14px !important; }
     #caption h1 { font-size: 15px !important; }
+    #caption p { font-size: 10px !important; }
   }
 
-  #caption { position: fixed; left: 26px; bottom: 78px; color: #d8e6f5; pointer-events: none;
+  /* 信息栏：屏幕空间，任何机位都不会被裁切或压住主体 */
+  #panelDock { position: fixed; right: 20px; top: 96px; width: 322px;
+    display: flex; flex-direction: column; gap: 9px; z-index: 7; pointer-events: none; }
+  #panelDock canvas { width: 100%; height: auto; display: block; border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 0 1px rgba(90,200,250,.28);
+    transition: opacity .5s, transform .5s; }
+  #panelDock canvas:nth-child(n+4) { display: none; }   /* 默认只显示前三块 */
+
+  @media (max-width: 1180px) { #panelDock { width: 260px; } }
+  @media (max-width: 860px) {
+    /* 竖屏：面板收窄并靠下，给天空和装置留出上方空间 */
+    #panelDock { width: 168px; right: 8px; top: auto; bottom: 128px; gap: 6px; }
+    #panelDock canvas:nth-child(n+3) { display: none; }
+    #brand { max-width: calc(100% - 190px); }
+    #brand h1 { font-size: 13px; letter-spacing: .8px; }
+    #brand .sub { font-size: 9px; letter-spacing: .4px; }
+  }
+
+  #caption { position: fixed; left: 26px; bottom: 104px; color: #d8e6f5; pointer-events: none;
     text-shadow: 0 2px 14px rgba(0,0,0,.85); z-index: 6; }
   #caption h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 2px; }
   #caption p { margin: 6px 0 0; font-size: 11.5px; opacity: .62; letter-spacing: 1px; }
@@ -67,14 +87,14 @@
 
 <div id="hud">
   <div id="brand" class="glass">
-    <h1>临海化工基地 · 数字孪生</h1>
+    <h1>大型化工基地 · 数字孪生</h1>
     <div class="sub"><span class="dot-live"></span>DIGITAL TWIN ONLINE · 全厂 3,842 测点接入</div>
   </div>
   <div id="kpis">
     <div class="kpi glass"><div class="k">全厂负荷</div><div class="v">92.4<small>%</small></div></div>
-    <div class="kpi glass"><div class="k">综合能效</div><div class="v">98.6</div></div>
+    <div class="kpi glass"><div class="k">在运装置</div><div class="v">27<small>套</small></div></div>
     <div class="kpi glass"><div class="k">智能体在线</div><div class="v">6<small>/6</small></div></div>
-    <div class="kpi glass warn"><div class="k">预测告警</div><div class="v">2</div></div>
+    <div class="kpi glass warn"><div class="k">预测告警</div><div class="v">2<small>项</small></div></div>
   </div>
   <div id="legend" class="glass">
     <span><i style="background:#38e07d;box-shadow:0 0 8px #38e07d"></i>运行正常</span>
@@ -86,6 +106,15 @@
     <div class="t"><span>AGENT · 运行诊断</span><em>ONLINE</em></div>
     <div class="m" id="agentmsg">正在扫描全厂工况……</div>
   </div>
+</div>
+
+<div id="panelDock">
+  <canvas id="pc0" width="860" height="484"></canvas>
+  <canvas id="pc1" width="860" height="484"></canvas>
+  <canvas id="pc2" width="860" height="484"></canvas>
+  <canvas id="pc3" width="860" height="484"></canvas>
+  <canvas id="pc4" width="860" height="484"></canvas>
+  <canvas id="pc5" width="860" height="484"></canvas>
 </div>
 
 <div id="caption"><h1>大型化工基地 · 数智化数字孪生</h1><p id="hint">左键拖动旋转 · 滚轮缩放 · 右键平移</p></div>
@@ -1693,6 +1722,8 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = CONFIG.exposure;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1831,32 +1862,67 @@ function addContactShadow(group, r, x = 0, z = 0) {
     new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, .07, z); group.add(m);
 }
-// 塔器框架：四腿 + 多层平台 + 护栏
+// 塔器框架：四腿 + 多层格栅平台 + 栏杆 + 斜撑
+// 平台不用实心环片（侧看是一条粗白带，像套环）；改用放射状格栅条 + 内外边梁，读作可站人的平台
+const grateMat = new THREE.MeshStandardMaterial({ color: 0x6e747c, metalness: .75, roughness: .55 });
+const grateDark = new THREE.MeshStandardMaterial({ color: 0x4b5158, metalness: .6, roughness: .7, emissive: 0x1c2126, emissiveIntensity: .5 });
 function createStructure(radius, height, levels, coreR, mat = MAT.frame) {
   const g = new THREE.Group();
-  const legGeo = new THREE.BoxGeometry(.5, height, .5);
+  const legGeo = new THREE.BoxGeometry(.42, height, .42);
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const leg = new THREE.Mesh(legGeo, mat);
     leg.position.set(sx * radius, height / 2, sz * radius); g.add(leg);
-  }
-  const ringGeo = new THREE.RingGeometry(radius - 1.0, radius + 1.2, 40);
-  const railGeo = new THREE.TorusGeometry(radius + 1.2, .07, 5, 40);
-  const bracketLen = radius + .5 - coreR;
-  const bracketGeo = new THREE.BoxGeometry(bracketLen, .32, .45);
-  for (const y of levels) {
-    const ring = new THREE.Mesh(ringGeo, MAT.concrete);
-    ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
-    for (let k = 0; k < 4; k++) {
-      const b = new THREE.Mesh(bracketGeo, mat);
-      const a = Math.PI / 4 + k * Math.PI / 2;
-      b.position.set(Math.cos(a) * (coreR + bracketLen / 2), y - .1, Math.sin(a) * (coreR + bracketLen / 2));
-      b.rotation.y = -a; g.add(b);
+    // 腿间 X 形斜撑，每三层一道
+    for (let i = 0; i < levels.length; i++) {
+      const y0 = levels[i] - 6, y1 = levels[i];
+      if (y0 < 3) continue;
+      const br = new THREE.Mesh(new THREE.BoxGeometry(.16, Math.hypot(radius * 2, 6), .16), mat);
+      br.position.set(sx * radius * .5 + sz * radius * .5, (y0 + y1) / 2, sz * radius * .5 + sx * radius * .5);
+      br.rotation.z = sx * sz * .32; g.add(br);
     }
-    const rail = new THREE.Mesh(railGeo, mat); rail.rotation.x = Math.PI / 2; rail.position.y = y + 1.0; g.add(rail);
+  }
+  const innerR = Math.max(coreR + .15, radius * .55);
+  const outerR = radius + .55;
+  const railGeo = new THREE.TorusGeometry(outerR, .055, 4, 36);
+  const ringBeamGeo = new THREE.TorusGeometry(outerR, .1, 4, 36);
+  const innerBeamGeo = new THREE.TorusGeometry(innerR, .08, 4, 32);
+  const spokeGeo = new THREE.BoxGeometry(outerR - innerR, .07, .12);
+  for (const y of levels) {
+    // 内外边梁
+    for (const [geo, yy] of [[ringBeamGeo, y], [innerBeamGeo, y]]) {
+      const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.y = yy; g.add(m);
+    }
+    // 放射状格栅条：只要 12 根、更细更暗。原来 18 根 + 亮灰，远看每个平台都成了一团白刺球
+    const spokes = 12;
+    for (let k = 0; k < spokes; k++) {
+      const a = k / spokes * Math.PI * 2;
+      const sp = new THREE.Mesh(spokeGeo, grateDark);
+      sp.position.set(Math.cos(a) * (innerR + outerR) / 2, y, Math.sin(a) * (innerR + outerR) / 2);
+      sp.rotation.y = -a; g.add(sp);
+    }
+    // 两道栏杆（上扶手 + 中横杆）
+    const rail = new THREE.Mesh(railGeo, mat); rail.rotation.x = Math.PI / 2; rail.position.y = y + 1.05; g.add(rail);
+    const rail2 = new THREE.Mesh(railGeo, mat); rail2.rotation.x = Math.PI / 2; rail2.position.y = y + .55; g.add(rail2);
+    // 栏杆立柱
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2 + .2;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.07, 1.05, .07), mat);
+      post.position.set(Math.cos(a) * outerR, y + .52, Math.sin(a) * outerR); g.add(post);
+    }
   }
   return g;
 }
 function seededRandom(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+// 给装置组开启投影/受影：跳过点云、线、精灵这类不参与阴影的对象
+function enableShadows(obj) {
+  obj.traverse(o => {
+    if (!o.isMesh || o.isPoints || o.isLine || o.isSprite) return;
+    const m = o.material;
+    if (!m || m.isMeshBasicMaterial || m.isSpriteMaterial) return;   // 天空/剪影/光效/面板不投影
+    if (m.transparent && m.opacity < .55) return;                    // 液体、玻璃等半透不投影
+    o.castShadow = true; o.receiveShadow = true;
+  });
+}
 // 流化床内颗粒的允许半径随高度变化（锥底段线性放大，床层段恒定）
 function bedRadius(y) { return y < 9 ? 1.3 + (y - 1.6) * 3.9 / 7.4 : 4.9; }
 
@@ -1887,7 +1953,7 @@ const PAD = { w: 480, d: 260, cx: 0, cz: 0 };
 function createGround() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
     new THREE.MeshStandardMaterial({ color: 0x0b0c10, metalness: .1, roughness: .85, envMapIntensity: .04 }));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   // 厂区地坪（分块混凝土纹理）
   const c = document.createElement('canvas'); c.width = c.height = 512;
@@ -1901,7 +1967,7 @@ function createGround() {
   tex.colorSpace = THREE.SRGBColorSpace; tex.repeat.set(PAD.w / 32, PAD.d / 32);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(PAD.w, PAD.d),
     new THREE.MeshStandardMaterial({ map: tex, metalness: .05, roughness: .88, envMapIntensity: .22 }));
-  pad.rotation.x = -Math.PI / 2; pad.position.set(PAD.cx, .12, PAD.cz); scene.add(pad);
+  pad.rotation.x = -Math.PI / 2; pad.position.set(PAD.cx, .12, PAD.cz); pad.receiveShadow = true; scene.add(pad);
 
   // 装置区之间的铺装分区色块，避免一整块灰板
   for (const [x, z, w, d, col] of [
@@ -1948,7 +2014,15 @@ function createGround() {
 /* ========== 光照 ========== */
 function createLights() {
   scene.add(new THREE.HemisphereLight(0x8296cc, 0x3a2a22, 2.35));
-  const sun = new THREE.DirectionalLight(0xffb878, 2.6); sun.position.set(-420, 150, -470); scene.add(sun);
+  // 主光放在相机侧上方（右前上），影子投向画面内（左后），才看得见设备落地
+  const sun = new THREE.DirectionalLight(0xffc08a, 2.3); sun.position.set(-560, 230, 180); scene.add(sun);
+  // 主光投影：整个厂区（480×260）都要落在阴影视锥里，否则只有局部有影子
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = -300; sc.right = 300; sc.top = 300; sc.bottom = -300; sc.near = 50; sc.far = 1200;
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = .6;
   const fill = new THREE.DirectionalLight(0x9ccfff, 1.5); fill.position.set(260, 170, 300); scene.add(fill);
   const rim = new THREE.DirectionalLight(0xa8bcf0, 1.15); rim.position.set(-260, 120, 340); scene.add(rim);
   // 顶光：大面积厂区俯视时，防止顶面全黑
@@ -2003,16 +2077,26 @@ function createCDU() {
   }
   addContactShadow(fur, 14);
   g.add(fur);
-  // 换热器排（卧式，成排读出"装置密度"）
+  // 换热器排：每台都有鞍座 + 顶部/底部接管，并串到同一根进料母管上（不留孤立壳体）
   for (let i = 0; i < 5; i++) {
+    const z = -44 + i * 7.5;
     const ex = makeHorizontalVessel(1.5, 9, MAT.steelFar);
-    ex.position.set(-148 + i * 0, 3.2, -44 + i * 7.5);
-    g.add(ex);
+    ex.position.set(-148, 3.2, z); g.add(ex);
     for (const dz of [-3.4, 3.4]) {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 1.1), MAT.frame);
-      s.position.set(-148, 1.1, -44 + i * 7.5 + dz); g.add(s);
+      const sd = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 1.1), MAT.frame);
+      sd.position.set(-148, 1.1, z + dz); g.add(sd);
+    }
+    // 上下接管 + 法兰
+    for (const [dy, col] of [[2.6, MAT.orange], [-2.6, MAT.teal]]) {
+      const noz = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, 1.5, 12), col);
+      noz.position.set(-148 + 3.2, 3.2 + dy, z); g.add(noz);
+      const fl = new THREE.Mesh(new THREE.CylinderGeometry(.52, .52, .2, 12), MAT.frame);
+      fl.position.set(-148 + 3.2, 3.2 + dy + Math.sign(dy) * .8, z); g.add(fl);
     }
   }
+  // 换热器上部母管：把五台串成一组，不再是五个孤立壳体
+  g.add(makePipe([[-144.8, 6.4, -46], [-144.8, 6.4, -14]], .42, MAT.orange, 1));
+  g.add(makePipe([[-144.8, .6, -46], [-144.8, .6, -14]], .36, MAT.teal, 1));
   scene.add(g);
   return g;
 }
@@ -2247,24 +2331,36 @@ function createFlare() {
   }
   // 火炬头
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 4, 14), MAT.steelD); tip.position.y = H + 2; g.add(tip);
-  // 火焰：锥体 + 双层发光
-  const flame = new THREE.Group(); flame.position.y = H + 4.4;
-  const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.2, 12, 14, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, side: DS }));
-  c1.position.y = 5; flame.add(c1);
-  const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7.4, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: DS }));
-  c2.position.y = 3.4; flame.add(c2);
+  // 火焰：三层锥体构成有体积的火舌（外层橙、中层亮黄、内芯白），再加两枚光晕精灵，
+  // 俯瞰/远看时靠光晕保住"有火"的读数，不会退化成一条亮线
+  const flame = new THREE.Group(); flame.position.y = H + 4.2;
+  const mkCone = (r, h, col, op) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: DS }));
+    m.position.y = h * .42; return m;
+  };
+  const c1 = mkCone(3.6, 16, 0xff6a18, .42); flame.add(c1);
+  const c2 = mkCone(2.2, 10.5, 0xffa53a, .55); flame.add(c2);
+  const c3 = mkCone(1.0, 6, 0xfff0b8, .8); flame.add(c3);
+  // 光晕
+  const fc = document.createElement('canvas'); fc.width = fc.height = 128;
+  const fg = fc.getContext('2d'), frg = fg.createRadialGradient(64, 64, 2, 64, 64, 64);
+  frg.addColorStop(0, 'rgba(255,225,160,.85)'); frg.addColorStop(.4, 'rgba(255,150,50,.4)'); frg.addColorStop(1, 'rgba(255,90,20,0)');
+  fg.fillStyle = frg; fg.fillRect(0, 0, 128, 128);
+  const ftex = new THREE.CanvasTexture(fc);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: ftex, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  halo.scale.set(34, 34, 1); halo.position.y = 6; flame.add(halo);
   g.add(flame);
-  flare = { flame, c1, c2, light: new THREE.PointLight(0xff7a35, 1200, 200, 1.7) };
+  flare = { flame, c1, c2, c3, light: new THREE.PointLight(0xff7a35, 1400, 260, 1.6) };
   flare.light.position.set(0, H + 8, 0); g.add(flare.light);
   scene.add(g);
 }
 
 /* ========== 核心工艺装置（剖视 hero：流化床 + 搅拌釜 + 双塔） ========== */
 let bedParticles = null, agitator = null;
+const HERO = 1.55;   // 核心装置放大系数：小模型摆在巨型厂区里会读成教学模型
 function createFluidizedBed() {
-  const g = new THREE.Group(); g.position.set(-30, 0, 0);
+  const g = new THREE.Group(); g.position.set(-30, 0, 0); g.scale.setScalar(HERO);
   g.add(makeVessel([[0, .8], [1.3, .8], [1.3, 1.6], [5.2, 9], [5.2, 27], [4.6, 29.5], [0, 30.5]]));
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.9, 1.6, 40, 1, true), MAT.frame); skirt.position.y = .8; g.add(skirt);
   const outlet = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 1.3, 16), MAT.frame); outlet.position.y = .65; g.add(outlet);
@@ -2292,19 +2388,30 @@ function createFluidizedBed() {
   points.frustumCulled = false; g.add(points);
   bedParticles = { pos, meta, geo, yMin: 2.6, span: 21.2 };
 
+  // 旋风分离器：筒体 13–32，下面接料腿一直落到地面；再用一圈型钢支腿托住筒体，
+  // 否则整台设备只有一根细料腿，近景看是"悬空的白罐"
   const cy = new THREE.Group(); cy.position.set(8.5, 0, -5);
   cy.add(makeVessel([[0, 13], [1.4, 13], [2.9, 19], [2.9, 30], [2.4, 31.5], [0, 32]], MAT.cyclo, false));
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, 9, 12), MAT.cyclo); leg.position.y = 8.5; cy.add(leg);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, 13, 12), MAT.cyclo); leg.position.y = 6.5; cy.add(leg);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 3, 12), MAT.cyclo); top.position.y = 33; cy.add(top);
+  // 四条支腿 + 底部环梁（落地支撑）
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const sl = new THREE.Mesh(new THREE.BoxGeometry(.26, 13, .26), MAT.frame);
+    sl.position.set(sx * 2.2, 6.5, sz * 2.2); cy.add(sl);
+  }
+  for (const yy of [4.5, 11.5]) {
+    const beam = new THREE.Mesh(new THREE.TorusGeometry(3.1, .1, 4, 24), MAT.frame);
+    beam.rotation.x = Math.PI / 2; beam.position.y = yy; cy.add(beam);
+  }
   g.add(cy);
   g.add(makePipe([[-5.6, 24, 0], [-2, 24, 0], [8.5, 24, 0], [8.5, 29, -5], [5.4, 29, -5]], .6, MAT.steelD));
-  g.add(makePipe([[8.5, 4, -5], [8.5, 4, 0], [5.6, 4, 0]], .32, MAT.steelD));
+  g.add(makePipe([[8.5, 0.6, -5], [8.5, 0.6, 0], [5.4, 0.6, 0], [5.4, 8.6, 0]], .32, MAT.steelD));
   g.add(createStructure(6.4, 28, [11, 20, 27.5], 5.2));
   addContactShadow(g, 12);
   scene.add(g);
 }
 function createStirredReactor() {
-  const g = new THREE.Group(); g.position.set(-4, 0, 5);
+  const g = new THREE.Group(); g.position.set(-4, 0, 5); g.scale.setScalar(HERO);
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 4.4, 10), MAT.frame);
     leg.position.set(sx * 3.1, 2.2, sz * 3.1); g.add(leg);
@@ -2343,13 +2450,25 @@ function createStirredReactor() {
   scene.add(g);
 }
 function createDistillationColumn(x, z, height) {
-  const g = new THREE.Group(); g.position.set(x, 0, z);
-  g.add(makeVessel([[0, 2.6], [2.6, 3.2], [3, 4], [3, height], [2.3, height + 1.8], [0, height + 2.6]]));
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(HERO);
+  g.add(makeVessel([[0, 2.6], [2.6, 3.2], [3, 4], [3, height], [2.3, height + 1.8], [0, height + 2.6]], MAT.steelD));
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.1, 3, 40), MAT.steelD); skirt.position.y = 1.5; g.add(skirt);
   const nz = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 1.6, 16), MAT.steelD); nz.position.y = height + 3.2; g.add(nz);
-  const trayGeo = new THREE.CylinderGeometry(2.45, 2.45, .05, 44, 1, false, CONFIG.cutaway.start, CONFIG.cutaway.length);
-  for (let y = 6.5; y < height - 2; y += 2.5) {
+  // 塔板：贴到接近塔内壁（间隙过大时，剖口看到的是"悬空的白圆盘"），
+  // 每三层加一块降液挡板，剖口里能读出"盘 + 竖隔板"的层级，而不是一条条横带
+  const trayGeo = new THREE.CylinderGeometry(2.86, 2.86, .07, 44, 1, false, CONFIG.cutaway.start, CONFIG.cutaway.length);
+  const trayEdgeGeo = new THREE.CylinderGeometry(2.86, 2.86, .16, 44, 1, true, CONFIG.cutaway.start, CONFIG.cutaway.length);
+  let trayCount = 0;
+  for (let y = 6.0; y < height - 2; y += 2.3) {
     const tray = new THREE.Mesh(trayGeo, MAT.tray); tray.position.y = y; g.add(tray);
+    // 板边加厚一圈（深色），从剖口看有厚度
+    const te = new THREE.Mesh(trayEdgeGeo, MAT.trayEdge); te.position.y = y; g.add(te);
+    // 降液挡板：每层一块竖板，错开位置
+    if (trayCount % 2 === 0) {
+      const baf = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.5, 2.6), MAT.trayEdge);
+      baf.position.set(1.2 * (trayCount % 4 === 0 ? 1 : -1), y + .78, 0); g.add(baf);
+    }
+    trayCount++;
   }
   const levels = []; for (let y = 12; y < height - 3; y += 12) levels.push(y);
   g.add(createStructure(4.1, height - 1, levels, 3));
@@ -2438,6 +2557,92 @@ function createRacks() {
   scene.add(makePipe([[-208, 2.4, -50], [-208, 2.4, -22], [-150, 2.4, -22], [-150, 2.4, -48]], 1.1, MAT.steelD, 3));
   // 前排低矮管廊（只到膝盖高度，读作"装置间连接"，不挡视线）
   createPipeRack(52, [4.2], -232, 40, [-1.2, 1.2], 16);
+}
+
+/* ========== 厂区细节：罐车 / 泛光灯 / 管廊成网 / 装卸区 ========== */
+let trucks = [];
+function createSiteDetail() {
+  const rnd = seededRandom(131);
+
+  // ---- 罐车：尺度参照物（人眼靠车长判断厂区大小）----
+  const truckBody = new THREE.MeshStandardMaterial({ color: 0xd8dce2, metalness: .55, roughness: .35, emissive: 0x2c333b, emissiveIntensity: .5 });
+  const truckCab = new THREE.MeshStandardMaterial({ color: 0x2f4a72, metalness: .6, roughness: .4, emissive: 0x1b2c44, emissiveIntensity: .5 });
+  const tyre = new THREE.MeshStandardMaterial({ color: 0x14161a, metalness: .1, roughness: .95 });
+  const routes = [
+    { pts: [[-190, 36], [-60, 36], [40, 36], [150, 36]], sp: 5.2, ph: 0 },
+    { pts: [[150, -104], [40, -104], [-80, -104], [-170, -104]], sp: 4.4, ph: .38 },
+    { pts: [[-50, -96], [-50, -30], [-50, 30]], sp: 3.6, ph: .7 },
+  ];
+  for (const r of routes) {
+    const g = new THREE.Group();
+    // 罐体
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 7.4, 16), truckBody);
+    tank.rotation.z = Math.PI / 2; tank.position.y = 2.5; g.add(tank);
+    for (const dx of [-3.7, 3.7]) {
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 8), truckBody);
+      cap.position.set(dx, 2.5, 0); cap.scale.set(.55, 1, 1); g.add(cap);
+    }
+    // 驾驶室
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.2, 2.3), truckCab);
+    cab.position.set(5.1, 2.2, 0); g.add(cab);
+    const wind = new THREE.Mesh(new THREE.BoxGeometry(.12, .9, 1.9), MAT.glassLit);
+    wind.position.set(6.28, 2.6, 0); g.add(wind);
+    // 底盘 + 车轮
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(12.4, .5, 2.3), MAT.frame);
+    chassis.position.set(0, 1.2, 0); g.add(chassis);
+    for (const wx of [-4.2, -1.6, 3.9, 5.1]) for (const wz of [-1.15, 1.15]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .45, 12), tyre);
+      w.rotation.x = Math.PI / 2; w.position.set(wx, .85, wz); g.add(w);
+    }
+    // 罐顶环形护栏
+    for (let k = 0; k < 6; k++) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(.07, .7, .07), MAT.frame);
+      rail.position.set(-3.2 + k * 1.3, 3.9, 0); g.add(rail);
+    }
+    g.position.set(r.pts[0][0], 0, r.pts[0][1]);
+    scene.add(g);
+    trucks.push({ g, route: r, t: r.ph });
+  }
+
+  // ---- 泛光灯塔：黄昏厂区的"光源逻辑" ----
+  for (const [x, z, h] of [[-216, -20, 26], [-40, -108, 26], [150, -18, 26], [-120, 42, 24], [96, 44, 24], [-150, 136, 22], [140, 128, 24]]) {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.28, .4, h, 8), MAT.frame);
+    mast.position.set(x, h / 2, z); scene.add(mast);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(3.4, .5, 1.2), MAT.steelD);
+    head.position.set(x, h, z); scene.add(head);
+    for (let k = 0; k < 3; k++) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(.8, .16, .9),
+        new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false }));
+      lamp.position.set(x - 1.1 + k * 1.1, h - .34, z); scene.add(lamp);
+    }
+    const glow = new THREE.PointLight(0xffe0a8, 260, 90, 1.8);
+    glow.position.set(x, h - 1, z); scene.add(glow);
+  }
+
+  // ---- 管廊成网：在主干管廊之外，加三条横向支廊，把各装置区串起来 ----
+  createPipeRack(-64, [8, 11], -232, -60, [-1.6, 1.6], 14);
+  createPipeRack(-64, [8, 11], 44, 232, [-1.6, 1.6], 14);
+  createPipeRack(96, [7, 10], -230, -60, [-1.6, 1.6], 14);
+
+  // ---- 装卸区：罐区前方的装车鹤管 + 停车位 ----
+  for (let i = 0; i < 6; i++) {
+    const x = -180 + i * 16;
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, 7, 10), MAT.steelD);
+    riser.position.set(x, 3.5, 150); scene.add(riser);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, 5.4, 8), MAT.orange);
+    arm.rotation.z = Math.PI / 2; arm.position.set(x + 2.6, 6.8, 150); scene.add(arm);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(13, .4, 9), MAT.frame);
+    canopy.position.set(x, 8.4, 150); scene.add(canopy);
+    // 车位标线
+    const bay = new THREE.Mesh(new THREE.BoxGeometry(.22, .04, 7), MAT.stripe);
+    bay.position.set(x - 6, .3, 150); scene.add(bay);
+  }
+
+  // ---- 罐区防火堤已在 createTankFarm 内，补上堤顶人行踏步与跨堤斜梯 ----
+  for (const [x, z] of [[-140, 44], [-72, 88], [-140, 132]]) {
+    const stair = new THREE.Mesh(new THREE.BoxGeometry(2.4, .3, 5.2), MAT.frame);
+    stair.position.set(x, 1.4, z + (z < 88 ? 2.4 : -2.4)); stair.rotation.x = .32; scene.add(stair);
+  }
 }
 
 /* ========== 智能化层 ========== */
@@ -2632,7 +2837,6 @@ function createLabel(text, x, y, z, sub = '') {
 }
 
 /* ========== 数字面板（高清 Canvas UI） ========== */
-const panels = [];
 function rr(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -2977,62 +3181,86 @@ function panelAlerts(seed) {
   return c;
 }
 
-function makePanel(kind, seed) {
-  let c;
-  if (kind === 0) c = panelKPI(seed);
-  else if (kind === 1) c = panelTrend(seed);
-  else if (kind === 2) c = panelAgent(seed);
-  else if (kind === 3) c = panelColumn(seed);
-  else if (kind === 4) c = panelRAG(seed);
-  else c = panelAlerts(seed);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+function paintPanel(canvas, kind, seed) {
+  const g = canvas.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const W = canvas.width, H = canvas.height;
+  // 统一按 860×484 的逻辑尺寸绘制，再整体缩放到画布实际像素
+  const S = W / 1024;
+  g.clearRect(0, 0, W, H);
+  g.save(); g.scale(S, S);
+  g.__k = kind; g.__seed = seed;
+  const c = ({ 0: panelKPI, 1: panelTrend, 2: panelAgent, 3: panelColumn, 4: panelRAG, 5: panelAlerts })[kind](seed);
+  g.drawImage(c, 0, 0);
+  g.restore();
 }
-function createHologram(x, y, z, w, kind, seed) {
-  const tex = makePanel(kind, seed);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 288 / 512),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .96, side: DS, depthWrite: false, depthTest: false, fog: false }));
-  m.renderOrder = 10;
-  m.position.set(x, y, z); m.userData.baseY = y; m.userData.ph = seed;
-  scene.add(m); panels.push(m);
-}
+
 function createPanels() {
-  // 主带四块：同高、等距（间距 ≥ 1.5 倍面板宽），不叠压；RAG 与告警放低层，避免与主带抢位
-  createHologram(-186, 100, 52, 40, 0, 3);     // 全厂 KPI
-  createHologram(-100, 108, 52, 40, 2, 5);     // 智能体诊断
-  createHologram(0, 104, 46, 38, 1, 11);       // 趋势
-  createHologram(112, 108, 24, 40, 3, 9);      // 塔剖面
-  createHologram(-34, 68, 158, 34, 5, 23);     // 告警
-  createHologram(58, 66, 160, 34, 4, 17);      // RAG
+  // 屏幕空间信息栏：六块面板各自绘制到固定 DOM 画布，不再作为 3D 平面
+  const PANEL_KINDS = [0, 2, 1, 5, 3, 4];   // KPI、智能体诊断、趋势、告警、塔剖面、知识检索
+  window.__panelCanvases = [];
+  for (let i = 0; i < 6; i++) {
+    const cv = document.getElementById('pc' + i);
+    if (!cv) continue;
+    paintPanel(cv, PANEL_KINDS[i], 3 + i * 7);
+    window.__panelCanvases.push({ cv, kind: PANEL_KINDS[i], seed: 3 + i * 7, idx: i });
+  }
+  // 每 8 秒刷新一块面板，制造"实时刷新"的感觉（数据是程序化的，但刷新节奏真实）
+  let rot = 0;
+  setInterval(() => {
+    const it = window.__panelCanvases[rot % window.__panelCanvases.length];
+    if (!it) return;
+    it.seed += 13;
+    it.cv.style.opacity = .35;
+    setTimeout(() => { paintPanel(it.cv, it.kind, it.seed); it.cv.style.opacity = 1; }, 180);
+    rot++;
+  }, 8000);
 }
 
 /* ========== 远景厂区 ========== */
 let steam = null, beacons = [];
 function createBackdrop() {
   const rnd = seededRandom(21), d = new THREE.Object3D();
+  // 远景不做城市高楼：改成"相邻化工园区"的轮廓——细高塔器、卧罐、球罐、球形罐组、管廊骨架
   const mat = new THREE.MeshBasicMaterial({ color: CONFIG.palette.distant });
-  const towers = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10), mat, 110);
-  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, 110);
-  const drums = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14), mat, 60);
-  const place = (m, i, tall) => {
-    let x, z;
-    do { const a = rnd() * Math.PI * 2, dist = 330 + rnd() * 260; x = Math.cos(a) * dist; z = Math.sin(a) * dist; }
-    while (z > 60 && Math.abs(x) < 320);
-    const h = (tall ? 26 : 8) + rnd() * (tall ? 42 : 16), w = 7 + rnd() * 14;
-    d.scale.set(w, h, w); d.position.set(x, h / 2, z); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
-  };
-  for (let i = 0; i < 110; i++) place(towers, i, true);
-  for (let i = 0; i < 110; i++) place(boxes, i, false);
-  for (let i = 0; i < 60; i++) {
-    let x, z;
-    do { const a = rnd() * Math.PI * 2, dist = 320 + rnd() * 240; x = Math.cos(a) * dist; z = Math.sin(a) * dist; }
-    while (z > 60 && Math.abs(x) < 320);
-    const r = 8 + rnd() * 12, h = 14 + rnd() * 16;
-    d.scale.set(r, h, r); d.position.set(x, h / 2, z); d.updateMatrix(); drums.setMatrixAt(i, d.matrix);
+  const towers = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10), mat, 130);
+  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, 60);
+  const drums = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14), mat, 70);
+  const spheres = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), mat, 40);
+  const pick = (lo, hi) => { const a = rnd() * Math.PI * 2, dist = lo + rnd() * (hi - lo); return [Math.cos(a) * dist, Math.sin(a) * dist]; };
+  // 细高塔器（炼厂/裂解装置轮廓）
+  for (let i = 0; i < 130; i++) {
+    let [x, z] = pick(340, 620);
+    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(340, 620);
+    const h = 22 + rnd() * 56, r = 1.6 + rnd() * 3.2;
+    d.scale.set(r, h, r); d.position.set(x, h / 2, z); d.updateMatrix(); towers.setMatrixAt(i, d.matrix);
   }
-  towers.computeBoundingSphere(); boxes.computeBoundingSphere(); drums.computeBoundingSphere();
-  scene.add(towers, boxes, drums);
+  // 厂房/炉箱（矮而宽，点缀在塔群之间）
+  for (let i = 0; i < 60; i++) {
+    let [x, z] = pick(360, 640);
+    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(360, 640);
+    const h = 6 + rnd() * 12, w = 10 + rnd() * 22;
+    d.scale.set(w, h, w * (.5 + rnd() * .6)); d.position.set(x, h / 2, z); d.updateMatrix(); boxes.setMatrixAt(i, d.matrix);
+  }
+  // 卧罐（横躺，靠旋转读出圆柱感）
+  for (let i = 0; i < 70; i++) {
+    let [x, z] = pick(350, 600);
+    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(350, 600);
+    const r = 2.2 + rnd() * 3, len = 8 + rnd() * 18;
+    d.scale.set(r, len, r); d.rotation.z = Math.PI / 2; d.position.set(x, r + 1, z);
+    d.updateMatrix(); drums.setMatrixAt(i, d.matrix);
+    d.rotation.z = 0;
+  }
+  // 球罐群（LPG 仓储轮廓）
+  for (let i = 0; i < 40; i++) {
+    let [x, z] = pick(380, 640);
+    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(380, 640);
+    const r = 5 + rnd() * 7;
+    d.scale.set(r, r, r); d.position.set(x, r + 1, z); d.updateMatrix(); spheres.setMatrixAt(i, d.matrix);
+  }
+  towers.computeBoundingSphere(); boxes.computeBoundingSphere();
+  drums.computeBoundingSphere(); spheres.computeBoundingSphere();
+  scene.add(towers, boxes, drums, spheres);
 
   const beaconGeo = new THREE.SphereGeometry(1.3, 8, 6);
   const stackMat = new THREE.MeshBasicMaterial({ color: 0x30343f });
@@ -3083,11 +3311,7 @@ function updateAnimations(dt, t) {
   geo.attributes.position.needsUpdate = true;
   agitator.rotation.y += dt * 3.2;
 
-  // 面板浮动 + 正对相机
-  for (const p of panels) {
-    p.position.y = p.userData.baseY + Math.sin(t * .75 + p.userData.ph) * .7;
-    p.lookAt(camera.position.x, p.position.y, camera.position.z);
-  }
+  // 面板已改为屏幕空间 DOM 画布，这里不再做 3D 浮动
   // 标签轻微浮动
   for (let i = 0; i < labels.length; i++) labels[i].position.y += Math.sin(t * .9 + i) * dt * .06;
 
@@ -3153,13 +3377,28 @@ function updateAnimations(dt, t) {
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
+  // 罐车沿厂区道路行驶
+  for (const tr of trucks) {
+    const r = tr.route;
+    tr.t += dt * tr.sp / 260; if (tr.t > 1) tr.t -= 1;
+    const pts = r.pts;
+    if (!Array.isArray(pts) || pts.length < 2) continue;
+    const n = pts.length - 1, u = Math.max(0, Math.min(.999, tr.t)) * n;
+    const i = Math.min(n - 1, Math.floor(u)), f = u - i;
+    const p0 = pts[i], p1 = pts[i + 1];
+    if (!p0 || !p1) continue;
+    const x0 = p0[0], z0 = p0[1], x1 = p1[0], z1 = p1[1];
+    tr.g.position.set(x0 + (x1 - x0) * f, 0, z0 + (z1 - z0) * f);
+    tr.g.rotation.y = Math.atan2(-(z1 - z0), x1 - x0);
+  }
   // 航标灯
   for (let i = 0; i < beacons.length; i++) beacons[i].scale.setScalar(Math.sin(t * 3 + i * 2) > .2 ? 1.4 : .25);
   // 火炬火焰
   if (flare) {
     const f = .86 + Math.sin(t * 9) * .1 + Math.sin(t * 17.3) * .05;
-    flare.c1.scale.set(f, 1 + Math.sin(t * 11) * .12, f);
-    flare.c2.scale.set(1 / f, 1 + Math.sin(t * 13 + 1) * .1, 1 / f);
+    flare.c1.scale.set(f, 1 + Math.sin(t * 11) * .14, f);
+    flare.c2.scale.set(1 / f, 1 + Math.sin(t * 13 + 1) * .12, 1 / f);
+    if (flare.c3) flare.c3.scale.set(1.1 / f, 1 + Math.sin(t * 15) * .16, 1.1 / f);
     flare.light.intensity = 900 + Math.sin(t * 12) * 260 + Math.sin(t * 23) * 140;
   }
   // 蒸汽
@@ -3226,6 +3465,7 @@ addEventListener('resize', () => {
     ['建造控制室与火炬', () => { createControlRoom(); createFlare(); }],
     ['吊装核心反应与分离装置', createHeroUnit],
     ['架设全厂管廊', createRacks],
+    ['布置厂区细节 · 罐车 / 泛光灯 / 装卸区', createSiteDetail],
     ['接入数字孪生 · 传感器 / 扫描 / AI 中枢', () => {
       createSensors(); createAICore(); createScanRing(); createDrones();
       arcPulses = createArcs(); createRoadFlows();
@@ -3248,6 +3488,8 @@ addEventListener('resize', () => {
     await new Promise(r => requestAnimationFrame(r));
     steps[i][1]();
   }
+  // 全厂统一开启投影/受影（构建完成后再遍历一次，避免每处构造函数都要改）
+  enableShadows(scene);
   bar.style.width = '100%';
   await new Promise(r => requestAnimationFrame(r));
   const loader = document.getElementById('loader'); loader.style.opacity = '0';
