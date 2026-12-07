@@ -64,8 +64,10 @@
   #panelDock canvas { width: 100%; height: auto; display: block; border-radius: 8px;
     box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 0 1px rgba(90,200,250,.28);
     transition: opacity .5s, transform .5s; }
-  #panelDock canvas:nth-child(n+4) { display: none; }   /* 默认只显示前三块 */
+  #panelDock canvas:nth-child(n+4) { display: none; }   /* 默认只显示前三块，JS 的 fitPanels 会按视口高度覆盖 */
 
+  /* 视口太矮时收紧间距（显示块数由 JS fitPanels 精确控制，这里只管间距） */
+  @media (max-height: 760px) { #panelDock { top: 80px; gap: 7px; } }
   @media (max-width: 1180px) { #panelDock { width: 260px; } }
   @media (max-width: 860px) {
     /* 竖屏：面板收窄并靠下，给天空和装置留出上方空间 */
@@ -111,7 +113,7 @@
     <span><i style="background:#4cd0ff;box-shadow:0 0 8px #4cd0ff"></i>数据流</span>
   </div>
   <div id="agentbar" class="glass">
-    <div class="t"><span>AGENT · 运行诊断</span><em>ONLINE</em></div>
+    <div class="t"><span>两级脑 · 全端侧</span><em>ONLINE</em></div>
     <div class="m" id="agentmsg">全厂 <b>3,842</b> 个测点接入 · 数据完整率 <b>99.2%</b></div>
   </div>
 </div>
@@ -130,7 +132,7 @@
 
 <div id="loader"><h2>正在构建化工基地</h2><div id="bar"><i></i></div><div id="step"></div>
 <div id="slownote" style="display:none;margin-top:14px;font-size:11.5px;color:#7d93ab;letter-spacing:.6px;line-height:1.7">
-首次打开需下载约 660KB 资源，请稍候。<br>若长时间无响应，请确认网络可访问 github.io</div></div>
+首次打开需下载约 220KB 资源，请稍候。<br>若长时间无响应，请确认网络可访问 github.io</div></div>
 <script>
   if ('ontouchstart' in window) {
     document.getElementById('hint').textContent = '单指拖动旋转 · 双指缩放平移';
@@ -140,58 +142,52 @@
     const n = document.getElementById('slownote');
     if (n && document.getElementById('loader')) n.style.display = 'block';
   }, 3500);
+</script>
 
-  // 并行下载、按序执行：四个文件同时发起请求（省掉 4 次串行首字节等待），
-  // 下载完成后严格按 three → orbit → room → app 的顺序 eval，保证依赖成立。
+<script>
+  if ('ontouchstart' in window) {
+    document.getElementById('hint').textContent = '单指拖动旋转 · 双指缩放平移';
+  }
+  setTimeout(() => {
+    const n = document.getElementById('slownote');
+    if (n && document.getElementById('loader')) n.style.display = 'block';
+  }, 3500);
+
   (function () {
     var FILES = ['three.min.js', 'orbit.min.js', 'room.min.js', 'app.js'];
-    // 各文件压缩后大小占比，用来加权总进度
     var W = [0.794, 0.037, 0.005, 0.164];
-    var TOTAL_W = W.reduce(function (a, b) { return a + b; }, 0);
+    var TW = W.reduce(function (a, b) { return a + b; }, 0);
     var bar = document.querySelector('#bar > i');
     var step = document.getElementById('step');
     var buf = new Array(FILES.length), got = new Array(FILES.length).fill(0);
     var loaded = new Array(FILES.length).fill(false);
     var next = 0;
 
-    function setBar(pct) {
-      if (bar) bar.style.width = Math.min(99, pct) + '%';
-    }
-
+    function setBar(p) { if (bar) bar.style.width = Math.min(99, p) + '%'; }
     function repaint() {
       var p = 0;
       for (var k = 0; k < FILES.length; k++) {
-        var frac = loaded[k] ? 1 : (buf[k] && buf[k].total ? got[k] / buf[k].total : 0);
-        p += W[k] * frac;
+        var f = loaded[k] ? 1 : (buf[k] && buf[k].total ? got[k] / buf[k].total : 0);
+        p += W[k] * f;
       }
-      setBar(p / TOTAL_W * 100);
+      setBar(p / TW * 100);
     }
-
-    // 依次执行已就绪的文件
     function flush() {
       while (next < FILES.length && loaded[next]) {
         try { (0, eval)(buf[next]); } catch (err) {
-          step.textContent = '加载失败：' + FILES[next];
-          console.error(err);
-          return;
+          step.textContent = '加载失败：' + FILES[next]; console.error(err); return;
         }
-        next++;
-        repaint();
+        next++; repaint();
       }
       if (next >= FILES.length) setBar(100);
     }
-
     FILES.forEach(function (f, idx) {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', f, true);
       xhr.onprogress = function (e) {
         if (e.lengthComputable) { got[idx] = e.loaded; buf[idx] = { total: e.total }; repaint(); }
       };
-      xhr.onload = function () {
-        buf[idx] = xhr.responseText;
-        loaded[idx] = true;
-        flush();
-      };
+      xhr.onload = function () { buf[idx] = xhr.responseText; loaded[idx] = true; flush(); };
       xhr.onerror = function () { step.textContent = '网络中断，请刷新重试'; };
       xhr.send();
     });
