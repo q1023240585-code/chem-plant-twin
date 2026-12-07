@@ -128,11 +128,18 @@
 
 <div id="caption"><h1 id="viewTitle">全厂总览 · 27 套在运装置</h1><p id="hint">左键拖动旋转 · 滚轮缩放 · 右键平移</p></div>
 
-<div id="loader"><h2>正在构建化工基地</h2><div id="bar"><i></i></div><div id="step"></div></div>
+<div id="loader"><h2>正在构建化工基地</h2><div id="bar"><i></i></div><div id="step"></div>
+<div id="slownote" style="display:none;margin-top:14px;font-size:11.5px;color:#7d93ab;letter-spacing:.6px;line-height:1.7">
+首次打开需下载约 220KB 资源，请稍候。<br>若长时间无响应，请确认网络可访问 github.io</div></div>
 <script>
   if ('ontouchstart' in window) {
     document.getElementById('hint').textContent = '单指拖动旋转 · 双指缩放平移';
   }
+  // 网络慢时给出明确提示，避免"白屏以为打不开"
+  setTimeout(() => {
+    const n = document.getElementById('slownote');
+    if (n && document.getElementById('loader')) n.style.display = 'block';
+  }, 3500);
 </script>
 
 <script>
