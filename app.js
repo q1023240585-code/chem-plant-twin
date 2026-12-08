@@ -1191,7 +1191,7 @@ function createAICore() {
   for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, r = 21 + Math.random() * 11; pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = (Math.random() - .5) * 19; pp[i * 3 + 2] = Math.sin(a) * r; }
   partGeo.setAttribute('position', new THREE.BufferAttribute(pp, 3));
   // 加性混合 + 不随距离衰减 = 近景时每颗都是一个大白点；开衰减并压小尺寸
-  const parts = new THREE.Points(partGeo, new THREE.PointsMaterial({ map: DOT_TEX, color: 0x9df0ff, size: .5, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+  const parts = new THREE.Points(partGeo, new THREE.PointsMaterial({ map: DOT_TEX, color: 0x9df0ff, size: .26, transparent: true, opacity: .42, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
   g.add(parts);
   scene.add(g);
   aiCore = { g, core, cortex, wire, r1, r2, parts };
@@ -2521,7 +2521,7 @@ addEventListener('resize', () => {
       createPanels(); createBackdrop();
       createLabel('常减压装置', -176, 92, -68, 'CDU · 800 万吨/年');
       createLabel('催化裂化', -100, 62, -74, 'FCC · 300 万吨/年');
-      createLabel('乙烯裂解', 66, 64, -86, 'CRACKER · 120 万吨/年');   // 原 x=104 在正面机位会被右侧面板压住只露一个字
+      createLabel('乙烯裂解', 22, 78, -94, 'CRACKER · 120 万吨/年');   // 原 x=104 在正面机位会被右侧面板压住只露一个字
       createLabel('原料罐区', -148, 34, 82, 'TANK FARM · 48 万 m³');
       createLabel('公用工程', 110, 100, -62, 'UTILITIES');   // 原 x=176 在正面/俯视机位会被右侧面板盖住
       createLabel('中央控制室', -62, 32, 42, 'CCR');
