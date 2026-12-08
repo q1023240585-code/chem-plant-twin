@@ -84,6 +84,9 @@ const DOT_TEX = (() => {
   g.fillStyle = grd; g.fillRect(0, 0, s, s);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  // 关 mipmap：粒子在屏幕上很小时会采样最粗一级 mipmap，径向渐变被平均成均匀方块，
+  // 看上去就是「白色小方块/纸片」。只用线性过滤后小粒子仍是柔边圆点。
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
   return t;
 })();
 
@@ -1204,13 +1207,13 @@ function createAICore() {
 const EDGE_DEFS = [
   { name: '反应器小脑', sub: 'R-201 · 1.5B', x: -10, y: 30, z: 8,   gy: 22, hue: 0x7ef0c0 },
   { name: '精馏塔小脑', sub: 'T-101 · 2B',    x: 40,  y: 40, z: -12, gy: 34, hue: 0x7ef0c0 },
-  { name: '压缩机小脑', sub: 'C-301 · 1B',    x: 58,  y: 26, z: -30, gy: 16, hue: 0x8fd8ff },
+  { name: '压缩机小脑', sub: 'C-301 · 1B',    x: 58,  y: 26, z: -30, gy: 16, hue: 0x8fd8ff, ly: 30 },   // ly：标签抬高量，默认 14；这里抬高避免与精馏塔小脑标签互叠
   { name: '换热网络小脑', sub: 'E-401 · 0.8B', x: 38,  y: 22, z: 15,  gy: 13, hue: 0x8fd8ff },   // 落在卧式换热器组正上方
   { name: '公用工程小脑', sub: 'UTL · 1.5B',  x: 150, y: 30, z: -78, gy: 22, hue: 0xffd88f },   // 落在冷却塔顶
   { name: '安全报警小脑', sub: 'SIS · 1B',    x: -26, y: 26, z: 24,  gy: 14, hue: 0xffb08f },   // 挂在核心区旁的辅助设施上（控制室太靠左，竖屏会被裁）
 ];
 
-const coneGeo = new THREE.ConeGeometry(.62, 2.3, 6); coneGeo.rotateX(Math.PI / 2);   // 锥尖朝 +Z，配 lookAt
+const coneGeo = new THREE.ConeGeometry(.26, 1.1, 6); coneGeo.rotateX(Math.PI / 2);   // 锥尖朝 +Z，配 lookAt
 function createEdgeBrains() {
   for (const d of EDGE_DEFS) {
     const g = new THREE.Group(); g.position.set(d.x, d.y, d.z);
@@ -1267,8 +1270,9 @@ function createEdgeBrains() {
 
     // 汇入端口：落点处一个亮点 + 垂直于来向的小环，让"数据汇入大脑"有可见的落点
     const tangent = land.clone().sub(mid).normalize();
-    const portDot = new THREE.Mesh(new THREE.SphereGeometry(.62, 10, 8),
-      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // 端口亮点要小且用加性混合：实心的低面数小球在近景是一块多边形白斑（盲评里的"白色方块"）
+    const portDot = new THREE.Mesh(new THREE.SphereGeometry(.34, 12, 10),
+      new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false }));
     portDot.position.copy(land); scene.add(portDot);
     const portRing = new THREE.Mesh(new THREE.TorusGeometry(1.5, .07, 6, 28),
       new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -1281,7 +1285,8 @@ function createEdgeBrains() {
     const cones = [];
     for (let j = 0; j < 3; j++) {
       const cone = new THREE.Mesh(coneGeo,
-        new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .9, depthWrite: false }));
+        // 加性混合：不透明的浅色锥体在近景会读成白色纸片
+        new THREE.MeshBasicMaterial({ color: d.hue, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false }));
       scene.add(cone); cones.push(cone);
     }
 
@@ -1369,7 +1374,9 @@ function createDrones() {
   const rnd = seededRandom(91);
   for (const c of conf) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, .5, 2.0), MAT.motor); g.add(body);
+    // 深色机身：原来的浅色小盒子在天空背景下读成白色纸屑
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, .5, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0x1c2430, metalness: .6, roughness: .5, emissive: 0x0d3a4a, emissiveIntensity: .6 })); g.add(body);
     for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, .12, .22), MAT.frame);
       arm.position.set(sx * 1.3, .1, sz * 1.3); arm.rotation.y = sz > 0 ? (sx > 0 ? .8 : 2.4) : (sx > 0 ? -.8 : -2.4); g.add(arm);
@@ -1380,6 +1387,7 @@ function createDrones() {
     const led = new THREE.Mesh(new THREE.SphereGeometry(.3, 6, 5),
       new THREE.MeshBasicMaterial({ color: 0xff4a4a, fog: false }));
     led.position.set(0, -.2, 1.0); g.add(led);
+    g.scale.setScalar(1.9);   // 放大后能读出四旋翼轮廓
     scene.add(g);
     drones.push({ g, ...c, t: rnd() * 10 });
   }
@@ -1565,18 +1573,20 @@ function createAlertPulses() {
 // ⑥ 轨道数据卫星：绕 AI 中枢运转的小方块 + 拖尾（读作"多个模型在并行推理"）
 function createOrbitSats() {
   const sats = [];
-  const mat = new THREE.MeshBasicMaterial({ color: 0x9df0ff, transparent: true, opacity: .9,
+  // 中枢放大 2.2 倍后，原来的轨道(r 15~35, y 104)贴着球体外缘飞，在天空里读成一枚枚白色纸片。
+  // 改为：青色小方块 + 轨道外移到球体(外骨架 r17.6 / 光罩 r22.8 / 轨道环 r28.6)之外。
+  const mat = new THREE.MeshBasicMaterial({ color: 0x4fc6f0, transparent: true, opacity: .8,
     blending: THREE.AdditiveBlending, depthWrite: false });
   for (let i = 0; i < 7; i++) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, .5, 1.5), mat);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.8, .3, .8), mat);
     body.rotation.set(i * .4, i * .7, i * .3); g.add(body);
     // 拖尾：一段细线
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(4.5, .06, .06), new THREE.MeshBasicMaterial({
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(2.6, .06, .06), new THREE.MeshBasicMaterial({
       color: 0x4cd0ff, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }));
-    tail.position.x = -3.2; g.add(tail);
+    tail.position.x = -2.0; g.add(tail);
     scene.add(g);
-    sats.push({ g, r: 15 + i * 3.4, sp: .35 + i * .07, ph: i * .9, tilt: .3 + i * .12, yOff: 104 + (i % 3) * 4 });
+    sats.push({ g, r: 36 + i * 2.6, sp: .35 + i * .07, ph: i * .9, tilt: .3 + i * .12, yOff: 88 + (i % 3) * 3 });
   }
   fx.sats = sats;
 }
@@ -2213,6 +2223,7 @@ function createBackdrop() {
   rg.addColorStop(0, 'rgba(255,255,255,.46)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
+  tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;   // 同 DOT_TEX：避免小粒子退化成方块
   steam = [];
   const origins = [];
   for (const [x, z, h] of stacks) origins.push([x, h + 2, z, 150, 15, .16, 34]);
@@ -2229,7 +2240,7 @@ function createBackdrop() {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
     // 尺寸从 size*2.4 收到 size*1.5：原来的尺寸在近景会被放成一大片白纸。
     // 再配顶点色按年龄淡入——刚出生的粒子全挤在烟囱口，不淡入会叠成不透明白块。
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, color: 0xe8dccb, size: size * 1.5, vertexColors: true, transparent: true, opacity: op * .52, depthWrite: false, sizeAttenuation: true }));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, color: 0xe8dccb, size: size * 1.5, vertexColors: true, transparent: true, opacity: op * .2, depthWrite: false, sizeAttenuation: true }));
     pts.frustumCulled = false; scene.add(pts);
     steam.push({ pos, life, col, geo, origin: new THREE.Vector3(x, y, z), rise });
   }
@@ -2450,7 +2461,8 @@ function updateAnimations(dt, t) {
       s.pos[i * 3 + 1] = s.origin.y + u * s.rise;
       s.pos[i * 3 + 2] = s.origin.z + Math.cos(u * 2.6 + ph) * u * 11 + u * 6;
       // 前 1/4 生命周期淡入，后 1/3 淡出
-      const k = Math.min(1, u * 4) * Math.min(1, (1 - u) * 3);
+      // 单颗再压低：寿命中段多颗仍会叠在同一处，单颗太实就叠成白块
+      const k = .6 * Math.min(1, u * 4) * Math.min(1, (1 - u) * 3);
       s.col[i * 3] = s.col[i * 3 + 1] = s.col[i * 3 + 2] = k;
     }
     s.geo.attributes.position.needsUpdate = true;
@@ -2525,13 +2537,13 @@ addEventListener('resize', () => {
       createLabel('原料罐区', -148, 34, 82, 'TANK FARM · 48 万 m³');
       createLabel('公用工程', 110, 100, -62, 'UTILITIES');   // 原 x=176 在正面/俯视机位会被右侧面板盖住
       createLabel('中央控制室', -62, 32, 42, 'CCR');
-      createLabel('火炬', 206, 140, -96, 'FLARE');
+      createLabel('火炬', 150, 132, -70, 'FLARE');   // 原 x=206 在俯视机位会被右上「数据面板」按钮压住
       createLabel('核心反应与分离', 30, 26, 50, 'REACTION & SEPARATION');   // 作为区域牌放在核心区正前方的前场：脑球占住了上方空间，左右两侧又各有小脑标签
       // 两级脑标注：中枢高、小脑贴各自装置，字体层级通过 y 高度和副标区分
       createLabel('中枢大脑', -2, 136, 4, 'CENTRAL BRAIN · 全端侧', true);   // 内核 10.8 / 外骨架 17.6 / 光罩 22.8，标签须抬到 y=186 以上
       // 小脑标签直接从 EDGE_DEFS 生成：位置与 3D 节点共用同一份数据，改坐标不会漏改标签
       for (const d of EDGE_DEFS) {
-        createLabel(d.name, d.x, d.y + 14, d.z, 'EDGE · ' + d.sub.split('· ')[1]);
+        createLabel(d.name, d.x, d.y + (d.ly || 14), d.z, 'EDGE · ' + d.sub.split('· ')[1]);
       }
     }],
     ['绑定交互', () => controls.update()],
