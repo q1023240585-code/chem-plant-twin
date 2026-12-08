@@ -1561,10 +1561,10 @@ function createAlertPulses() {
       rings.push(m);
     }
     // 竖直光柱标出告警设备
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 70, 10, 1, true),
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 26, 10, 1, true),
       new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .08,
         blending: THREE.AdditiveBlending, depthWrite: false, side: DS }));
-    beacon.position.set(x, 35, z); scene.add(beacon);
+    beacon.position.set(x, 13, z); scene.add(beacon);   // 原 70 高：在右 45° 机位读成一根从地面捅到脑球底下的悬空细线
     list.push({ rings, ph: 0 });
   }
   fx.alerts = list;
@@ -2535,7 +2535,7 @@ addEventListener('resize', () => {
       createLabel('催化裂化', -100, 62, -74, 'FCC · 300 万吨/年');
       createLabel('乙烯裂解', 22, 78, -94, 'CRACKER · 120 万吨/年');   // 原 x=104 在正面机位会被右侧面板压住只露一个字
       createLabel('原料罐区', -148, 34, 82, 'TANK FARM · 48 万 m³');
-      createLabel('公用工程', 110, 100, -62, 'UTILITIES');   // 原 x=176 在正面/俯视机位会被右侧面板盖住
+      createLabel('公用工程', 92, 100, -62, 'UTILITIES');   // 原 x=176 在正面/俯视机位会被右侧面板盖住
       createLabel('中央控制室', -62, 32, 42, 'CCR');
       createLabel('火炬', 150, 132, -70, 'FLARE');   // 原 x=206 在俯视机位会被右上「数据面板」按钮压住
       createLabel('核心反应与分离', 30, 26, 50, 'REACTION & SEPARATION');   // 作为区域牌放在核心区正前方的前场：脑球占住了上方空间，左右两侧又各有小脑标签
