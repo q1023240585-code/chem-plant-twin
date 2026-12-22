@@ -4,14 +4,14 @@
 /* ========== CONFIG ========== */
 const CONFIG = {
   palette: {
-    skyTop: '#101632', skyMid: '#33203f', horizon: '#b25f38',
-    fog: '#2a2030', ground: '#0d0e12',
+    skyTop: '#7391a8', skyMid: '#a9b2a8', horizon: '#d4ccba',
+    fog: '#d4ccba', ground: '#55635a',
     steel: 0xc9ced6, frame: 0x5e636b, pipeOrange: 0xe2732a, pipeTeal: 0x17b9c6,
     catalyst: 0x8fd98a, liquid: 0x6f8a3a, data: 0x39c6ff, beacon: 0xff3b2f, distant: 0x232833,
   },
-  camera: { pos: [204, 146, 248], target: [-6, 38, -26], minDistance: 50, maxDistance: 1100, maxPolar: 1.46 },
-  fogDensity: 0.0014,
-  exposure: 1.22,
+  camera: { pos: [238,188,280], target: [-3,24,0], minDistance: 50, maxDistance: 1100, maxPolar: 1.46 },
+  fogDensity: 0.00066,
+  exposure: 1.02,
   cutaway: { start: 1.68, length: 4.18 },   // 剖口朝初始相机
   particles: 2000,
   autoRotate: false, autoRotateSpeed: 0.26,
@@ -48,6 +48,7 @@ controls.maxDistance = CONFIG.camera.maxDistance;
 controls.maxPolarAngle = CONFIG.camera.maxPolar;
 controls.autoRotate = CONFIG.autoRotate;
 controls.autoRotateSpeed = CONFIG.autoRotateSpeed;
+controls.addEventListener('start',()=>{ if(typeof camAnim!=='undefined') camAnim=null; });
 
 // 竖屏自适应：横向视野随宽高比收窄。按"最长边容下厂区"计算，再抬高机位俯视，
 // 避免把相机推到很远导致画面里只剩一小块
@@ -269,42 +270,53 @@ function bedRadius(y) { return y < 9 ? 1.3 + (y - 1.6) * 3.9 / 7.4 : 4.9; }
 function createSky() {
   const c = document.createElement('canvas'); c.width = 4; c.height = 512;
   const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
-  gr.addColorStop(0, '#0b1026'); gr.addColorStop(.18, CONFIG.palette.skyTop);
-  gr.addColorStop(.34, CONFIG.palette.skyTop);   // 顶部连续过渡，避免球顶极点处压出橙色断层
-  gr.addColorStop(.455, CONFIG.palette.skyMid); gr.addColorStop(.51, CONFIG.palette.horizon);
-  // 地平线以下多点过渡（色阶够密才不会出现横贯画面的色带）
-  gr.addColorStop(.517, '#a8562f'); gr.addColorStop(.53, '#8e4a2c');
-  gr.addColorStop(.545, '#6b3a28'); gr.addColorStop(.562, '#4b2c28');
-  gr.addColorStop(.585, '#33222a'); gr.addColorStop(.625, '#241a22');
-  gr.addColorStop(.665, '#1c1620'); gr.addColorStop(.77, '#121016'); gr.addColorStop(1, '#0a090c');
+  // 清晨天空：天顶柔蓝灰 → 中层过渡 → 地平线暖米色，连续无色带；地平线色=雾色，天地接缝消失
+  gr.addColorStop(0, '#587a9c'); gr.addColorStop(.3, '#7a97ad');
+  gr.addColorStop(.42, '#aab3a8'); gr.addColorStop(.48, '#cbc3ae');
+  gr.addColorStop(.505, '#d4ccba');
+  // 地平线以下：同一暖色系渐暗，不再出现棕红横带
+  gr.addColorStop(.53, '#c4bba8'); gr.addColorStop(.56, '#aea695');
+  gr.addColorStop(.6, '#968f82'); gr.addColorStop(.66, '#7f7a70');
+  gr.addColorStop(.75, '#6a665f'); gr.addColorStop(1, '#56534f');
   g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 64),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false }));
   scene.add(sky);
 
+  // 太阳光晕：挪到与主光同方位（-x 略偏 -z、仰角≈16°），加性混合；开深度测试避免透过设备发光
   const gc = document.createElement('canvas'); gc.width = gc.height = 256;
   const gg = gc.getContext('2d'), rg = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
-  rg.addColorStop(0, 'rgba(255,172,92,.22)');
-  rg.addColorStop(.22, 'rgba(240,132,66,.14)');
-  rg.addColorStop(.45, 'rgba(198,88,44,.05)');
-  rg.addColorStop(.7, 'rgba(110,46,28,.008)');
+  rg.addColorStop(0, 'rgba(255,216,152,.55)');
+  rg.addColorStop(.18, 'rgba(255,198,132,.3)');
+  rg.addColorStop(.45, 'rgba(238,172,108,.1)');
+  rg.addColorStop(.72, 'rgba(150,104,66,.015)');
   rg.addColorStop(1, 'rgba(0,0,0,0)');
   gg.fillStyle = rg; gg.fillRect(0, 0, 256, 256);
   const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
-  // 用加性混合：渐变外圈的 0 是"加 0"，不会留下一块半透明矩形边
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: gt, transparent: true, depthWrite: false, depthTest: false, fog: false,
+    map: gt, transparent: true, depthWrite: false, fog: false,
     blending: THREE.AdditiveBlending
   }));
-  glow.position.set(-820, 200, -980); glow.scale.set(900, 320, 1); glow.renderOrder = -1; scene.add(glow);
-}
+  glow.position.set(-1750, 520, -570); glow.scale.set(1100, 420, 1); scene.add(glow);
 
+  // 贴地平线的宽幅暖雾带：把天空的暖色往地面方向压下来，缝掉天地色温差
+  const bc = document.createElement('canvas'); bc.width = 256; bc.height = 64;
+  const bg = bc.getContext('2d'), bgd = bg.createLinearGradient(0, 0, 0, 64);
+  bgd.addColorStop(0, 'rgba(236,208,164,0)'); bgd.addColorStop(.42, 'rgba(236,208,164,.9)');
+  bgd.addColorStop(.62, 'rgba(228,196,148,.75)'); bgd.addColorStop(1, 'rgba(222,190,142,0)');
+  bg.fillStyle = bgd; bg.fillRect(0, 0, 256, 64);
+  const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
+  const band = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: bt, transparent: true, opacity: .3, depthWrite: false, fog: false
+  }));
+  band.position.set(-1250, 80, -760); band.scale.set(3200, 260, 1); scene.add(band);
+}
 /* ========== 地面 / 道路 ========== */
 const PAD = { w: 480, d: 260, cx: 0, cz: 0 };
 function createGround() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
-    new THREE.MeshStandardMaterial({ color: 0x0b0c10, metalness: .1, roughness: .85, envMapIntensity: .04 }));
+    new THREE.MeshStandardMaterial({ color: 0x0b0c10, metalness: .1, roughness: .85, envMapIntensity: .15 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   // 厂区地坪（分块混凝土纹理）
@@ -376,21 +388,21 @@ function createGround() {
 
 /* ========== 光照 ========== */
 function createLights() {
-  scene.add(new THREE.HemisphereLight(0x8296cc, 0x3a2a22, 2.35));
-  // 主光放在相机侧上方（右前上），影子投向画面内（左后），才看得见设备落地
-  const sun = new THREE.DirectionalLight(0xffc08a, 2.9); sun.position.set(-520, 300, 260); scene.add(sun);
-  // 主光投影：整个厂区（480×260）都要落在阴影视锥里，否则只有局部有影子
+  // 清晨低角度暖 key + 冷色天光：这里给初值，createMorningArt 改过之后由 artLighting 统一覆盖为最终值
+  scene.add(new THREE.HemisphereLight(0xc4d3e2, 0x5b5247, 1.1));
+  const sun = new THREE.DirectionalLight(0xffc48c, 4.6); sun.position.set(-520, 165, -170); scene.add(sun);
+  // 主光投影：低角度长影，阴影视锥罩住全厂（480×260）
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(PORTRAIT ? 2048 : 4096, PORTRAIT ? 2048 : 4096);
   const sc = sun.shadow.camera;
-  sc.left = -300; sc.right = 300; sc.top = 300; sc.bottom = -300; sc.near = 50; sc.far = 1200;
-  sun.shadow.bias = -0.0008;
-  sun.shadow.normalBias = .6;
-  const fill = new THREE.DirectionalLight(0x9ccfff, .78); fill.position.set(260, 170, 300); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xa8bcf0, .55); rim.position.set(-260, 120, 340); scene.add(rim);
-  // 顶光：大面积厂区俯视时，防止顶面全黑
-  const top = new THREE.DirectionalLight(0xcfe2ff, .5); top.position.set(40, 420, 80); scene.add(top);
-  // 局部点光：只给关键高光点，别把夜景点亮成白天
+  sc.left = -270; sc.right = 270; sc.top = 270; sc.bottom = -270; sc.near = 10; sc.far = 1500;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = .2;
+  // 冷色 fill 补在镜头一侧保住暗部层次；rim/top 只留一点方向感
+  const fill = new THREE.DirectionalLight(0x9cb8d8, .42); fill.position.set(300, 180, 320); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xa8bcf0, .18); rim.position.set(-260, 120, 340); scene.add(rim);
+  const top = new THREE.DirectionalLight(0xcfe2ff, .2); top.position.set(40, 420, 80); scene.add(top);
+  // 局部点光：黄昏遗留，artLighting 里统一压成微弱点缀
   for (const [x, y, z, col, it, dist] of [
     [-30, 26, 8, 0x7cfc6a, 90, 70], [-4, 26, 12, 0x39c6ff, 420, 80],
     [22, 50, 10, 0x39c6ff, 420, 90], [-22, 46, 8, 0xff9a5a, 380, 90],
@@ -398,7 +410,6 @@ function createLights() {
     [-165, 60, -62, 0x6fb6ff, 380, 120], [105, 40, -56, 0xffa465, 420, 120],
   ]) { const l = new THREE.PointLight(col, it, dist, 1.8); l.position.set(x, y, z); scene.add(l); }
 }
-
 /* ========== 常减压装置 CDU（左侧塔群） ========== */
 function createCDU() {
   const g = new THREE.Group();
@@ -434,7 +445,7 @@ function createCDU() {
     const pl = new THREE.Mesh(new THREE.BoxGeometry(16.4, .3, 2.2), MAT.frame); pl.position.set(0, 13 + i * 3.4, 9.6); fur.add(pl);
     const rl = new THREE.Mesh(new THREE.BoxGeometry(16.4, .12, .12), MAT.frame); rl.position.set(0, 14.2 + i * 3.4, 10.6); fur.add(rl);
   }
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 1.2, 10), MAT.orange);
     b.position.set(-6 + i * 2.4, 1.2, 9.4); fur.add(b);
   }
@@ -544,10 +555,12 @@ function createTankFarm() {
   const shellBare = new THREE.MeshStandardMaterial({ color: 0x8b939d, metalness: .55, roughness: .62 });
   const shellClad = new THREE.MeshStandardMaterial({ color: 0xb9bec6, metalness: .12, roughness: .82 });
   const sizeSet = [[10.2, 19.5], [8.4, 15], [6.6, 11.6]];
+  const tankR = [];
   for (let r = 0; r < rows.length; r++) for (let c = 0; c < 4; c++) {
     const x = x0 + c * dx, z = rows[r];
     const [R0, H0] = sizeSet[(r * 4 + c) % 3];
     const R = R0 + rnd() * .9, H = H0 + rnd() * 1.6;
+    tankR.push(R);
     const clad = ((r * 4 + c) % 5 === 1 || (r * 4 + c) % 7 === 3);
     const t = new THREE.Group(); t.position.set(x, 0, z);
     t.add(makeVessel([[0, .2], [R * .96, .2], [R, 1.4], [R, H], [R * .72, H + 2.2], [R * .34, H + 2.9], [0, H + 3]],
@@ -574,12 +587,68 @@ function createTankFarm() {
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, .12, .5), MAT.frame);
       step.position.set(Math.cos(a) * (R + .3), yy, Math.sin(a) * (R + .3)); step.rotation.y = -a; t.add(step);
     }
+    // M5 罐顶接管：中心立管 → 罐顶径向管 → 罐壁一侧下弯，读出收发油流程
+    t.add(cy(.3, 1.8, MAT.steelD, 0, H + 3.6, 0, 10));
+    const trun = cy(.26, R * .92, MAT.steelD, R * .47, H + 3.3, 0, 10); trun.rotation.z = Math.PI / 2; t.add(trun);
+    t.add(cy(.26, 2.8, MAT.steelD, R * .92, H + 1.9, 0, 10));
+    // M5 底部侧接管：带法兰，落地后汇入堤内低位主管
+    const noz = cy(.32, 1.8, MAT.steelD, 0, 2, -(R + .6), 10); noz.rotation.x = Math.PI / 2; t.add(noz);
+    const flg = cy(.6, .24, MAT.steelD, 0, 2, -(R + 1.55), 12); flg.rotation.x = Math.PI / 2; t.add(flg);
     g.add(t); addContactShadow(g, R + 3, x, z);
   }
-  // 防火堤：四周围墙 + 内部分隔
-  const dikeMat = new THREE.MeshStandardMaterial({ color: 0x5a5f66, metalness: .04, roughness: .94, emissive: 0x24282d, emissiveIntensity: .5 });
-  for (const [x, z, w, d] of [[-140, 44, 136, 1.6], [-140, 132, 136, 1.6], [-208, 88, 1.6, 90], [-72, 88, 1.6, 90]]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d), dikeMat); m.position.set(x, 1.1, z); g.add(m);
+  // M5 防火堤：看得见的混凝土堤 + 深色压顶 + 伸缩缝暗条；两道内隔堤把三排罐分成三格
+  const bundMat = new THREE.MeshStandardMaterial({ color: 0xa3a49c, roughness: .95, emissiveIntensity: 0 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x565a5e, roughness: .9, emissiveIntensity: 0 });
+  const walls = [[-140, 44, 138, 1.8], [-140, 132, 138, 1.8], [-209, 88, 1.8, 92], [-71, 88, 1.8, 92],
+    [-140, 74, 136.4, 1.2], [-140, 102, 136.4, 1.2],
+    [128, 50, 60, 1.8], [128, 98, 60, 1.8], [99, 74, 1.8, 50], [157, 74, 1.8, 50]];
+  for (const [wx, wz, ww, wd] of walls) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(ww, 2.4, wd), bundMat); m.position.set(wx, 1.2, wz); g.add(m);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(ww + .2, .28, wd + .2), capMat); cap.position.set(wx, 2.5, wz); g.add(cap);
+  }
+  // 伸缩缝暗条：InstancedMesh 一把梭，沿堤身每约 12 单位一道
+  const joints = new THREE.InstancedMesh(new THREE.BoxGeometry(.34, 2.3, 2.2), capMat, 100);
+  const jd = new THREE.Object3D(); let ji = 0;
+  for (const [wx, wz, ww, wd] of walls) {
+    const horiz = ww > wd, L = horiz ? ww : wd;
+    const n = Math.floor(L / 12);
+    for (let k = 1; k <= n; k++) {
+      jd.rotation.set(0, horiz ? 0 : Math.PI / 2, 0);
+      jd.position.set(horiz ? wx - L / 2 + k * 12 : wx, 1.15, horiz ? wz : wz - L / 2 + k * 12);
+      jd.updateMatrix(); joints.setMatrixAt(ji++, jd.matrix);
+    }
+  }
+  joints.count = ji; joints.instanceMatrix.needsUpdate = true; joints.computeBoundingSphere(); g.add(joints);
+  // M5 堤内低位主管：每排罐南侧一条，支架高约 1.2，罐底法兰短管垂落接入
+  const hdrZ = [46.5, 75.6, 103.6];
+  const sup = new THREE.InstancedMesh(new THREE.BoxGeometry(.26, 1.4, .26), MAT.frame, 30);
+  const sd = new THREE.Object3D(); let si2 = 0;
+  for (let r = 0; r < 3; r++) {
+    const hp = cy(.38, 130, MAT.steelD, -139, 1.35, hdrZ[r], 10); hp.rotation.z = Math.PI / 2; g.add(hp);
+    for (let k = 0; k < 10; k++) {
+      sd.position.set(-200 + k * 13.4, .7, hdrZ[r]); sd.updateMatrix(); sup.setMatrixAt(si2++, sd.matrix);
+    }
+    for (let c = 0; c < 4; c++) {
+      const x = x0 + c * dx;
+      g.add(line3([x, 1.35, rows[r] - tankR[r * 4 + c] - 1.6], [x, 1.35, hdrZ[r]], .26, MAT.steelD));
+    }
+  }
+  sup.count = si2; sup.instanceMatrix.needsUpdate = true; sup.computeBoundingSphere(); g.add(sup);
+  // M5 消防设施：堤顶 6 根消防炮立柱 + 4 根红白泡沫栓 + 堤外 2 台卧式泡沫液罐
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xb8452f, roughness: .6, metalness: .3, emissiveIntensity: 0 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xd9dcd6, roughness: .8, emissiveIntensity: 0 });
+  for (const [mx, mz] of [[-190, 44], [-150, 44], [-110, 44], [-190, 132], [-150, 132], [-110, 132]]) {
+    g.add(bx(1.2, .5, 1.2, MAT.frame, mx, 2.6, mz));
+    g.add(cy(.3, 8.6, redMat, mx, 6.9, mz, 10));
+    const gun = cy(.2, 2.4, redMat, mx + .7, 11.3, mz, 8); gun.rotation.z = 1.35; g.add(gun);
+  }
+  for (const [hx, hz] of [[-202, 48], [-78, 48], [-202, 128], [-78, 128]]) {
+    g.add(cy(.22, 1.4, whiteMat, hx, .7, hz, 8));
+    g.add(cy(.3, .3, redMat, hx, 1.5, hz, 8));
+  }
+  for (const [fx, fz] of [[-216, 62], [-216, 114]]) {
+    const ft = makeHorizontalVessel(1.5, 7, MAT.steelD); ft.position.set(fx, 2.2, fz); ft.rotation.y = Math.PI / 2; g.add(ft);
+    for (const sx of [-2.2, 2.2]) g.add(bx(1.2, 1.6, 2.6, MAT.frame, fx + sx, .8, fz));
   }
   // LPG 球罐区（右侧后排）
   for (const [x, z] of [[116, 62], [140, 62], [116, 86], [140, 86]]) {
@@ -590,13 +659,19 @@ function createTankFarm() {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, 9, 8), MAT.frame);
       leg.position.set(x + Math.cos(a) * 6.2, 4.5, z + Math.sin(a) * 6.2); g.add(leg);
     }
+    // M5 球罐罐顶平台 + 顶部接管
+    const plat = new THREE.Mesh(new THREE.TorusGeometry(3.4, .14, 5, 28), MAT.frame);
+    plat.rotation.x = Math.PI / 2; plat.position.set(x, 16.4, z); g.add(plat);
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2 + .4;
+      g.add(cy(.06, 1.1, MAT.frame, x + Math.cos(a) * 3.3, 16.6, z + Math.sin(a) * 3.3, 5));
+    }
+    g.add(cy(.3, 1.6, MAT.steelD, x, 18.2, z, 8));
     addContactShadow(g, 11, x, z);
   }
-  // 球罐防火堤（围住新球罐位置）
-  const dike2Mat = dikeMat;
-  for (const [x, z, w, d] of [[128, 50, 60, 1.6], [128, 98, 60, 1.6], [99, 74, 1.6, 50], [157, 74, 1.6, 50]]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d), dike2Mat); m.position.set(x, 1.1, z); g.add(m);
-  }
+  // M5 球罐间连通管（四面成环）
+  for (const [ax, az, bx2, bz] of [[123.2, 62, 132.8, 62], [123.2, 86, 132.8, 86], [116, 69.2, 116, 78.8], [140, 69.2, 140, 78.8]])
+    g.add(line3([ax, 8, az], [bx2, 8, bz], .38, MAT.steelD));
   scene.add(g);
   return g;
 }
@@ -621,6 +696,10 @@ function createUtilities() {
     // 顶部刚性环
     const rim = new THREE.Mesh(new THREE.TorusGeometry(pts[pts.length - 1].x, .34, 5, 44), MAT.frame);
     rim.rotation.x = Math.PI / 2; rim.position.y = H; t.add(rim);
+    // M6 塔口内筒暗盖：顶圈读出"有厚度的壳体"，汽羽从这里升起
+    const throat = new THREE.Mesh(new THREE.CircleGeometry(pts[pts.length - 1].x - 1.1, 40),
+      new THREE.MeshStandardMaterial({ color: 0x2e3236, roughness: 1, emissiveIntensity: 0 }));
+    throat.rotation.x = -Math.PI / 2; throat.position.y = H - 1.6; t.add(throat);
     // 底部进风口支柱（斜撑式）
     for (let kk = 0; kk < 16; kk++) {
       const a = kk / 16 * Math.PI * 2;
@@ -774,7 +853,16 @@ function createFluidizedBed() {
     beam.rotation.x = Math.PI / 2; beam.position.y = yy; cy.add(beam);
   }
   g.add(cy);
-  g.add(makePipe([[-5.6, 24, 0], [-2, 24, 0], [8.5, 24, 0], [8.5, 29, -5], [5.4, 29, -5]], .6, MAT.steelD));
+  // S 形管线工业化：加粗、端头与弯头法兰、弯头下斜撑——去掉玻璃器皿感
+  g.add(makePipe([[-5.6, 24, 0], [-2, 24, 0], [8.5, 24, 0], [8.5, 29, -5], [5.4, 29, -5]], .8, MAT.steelD));
+  for (const [fx, fy, fz, rot] of [[-5.6, 24, 0, 'z'], [8.5, 29, -5, 'y'], [5.4, 29, -5, 'z']]) {
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .4, 16), MAT.frame); fl.position.set(fx, fy, fz);
+    if (rot === 'z') fl.rotation.z = Math.PI / 2;
+    g.add(fl);
+  }
+  g.add(line3([8.3, 25.2, -2.8], [8.4, 19, -2.2], .16, MAT.frame));  // 弯头下斜撑，撑到旋风筒肩
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 23, 10), MAT.frame); col.position.set(6.2, 11.8, 0); g.add(col); // 长水平段支撑柱
+  const cp = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .4, 10), MAT.frame); cp.position.set(6.2, .35, 0); g.add(cp);
   g.add(makePipe([[8.5, 0.6, -5], [8.5, 0.6, 0], [5.4, 0.6, 0], [5.4, 8.6, 0]], .32, MAT.steelD));
   g.add(createStructure(6.4, 28, [11, 20, 27.5], 5.2));
   addContactShadow(g, 12);
@@ -782,20 +870,57 @@ function createFluidizedBed() {
 }
 function createStirredReactor() {
   const g = new THREE.Group(); g.position.set(-4, 0, 5); g.scale.setScalar(HERO);
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 4.4, 10), MAT.frame);
-    leg.position.set(sx * 3.1, 2.2, sz * 3.1); g.add(leg);
+  // 工业化反应器：完整保温包覆壳（无剖口、无通长液位窗），用仪表、法兰与平台讲"压力容器"
+  const insul = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, metalness: .75, roughness: .38, emissiveIntensity: 0 });
+  const flg = new THREE.MeshStandardMaterial({ color: 0x8a919b, metalness: .9, roughness: .4 });
+  g.add(makeVessel([[0, 3], [2.7, 3.3], [4.9, 5.5], [4.9, 16.2], [4.4, 17.5], [2.5, 18.6], [0, 18.8]], insul, false));
+  // 包覆板竖缝（每 60°）与 4 道横向包箍
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + .26; const sm = bx(.16, 10.6, .16, BM.dark, Math.cos(a) * 4.94, 10.9, Math.sin(a) * 4.94); sm.rotation.y = -a; g.add(sm); }
+  const bandGeo = new THREE.TorusGeometry(4.99, .1, 6, 48);
+  for (const y of [6.3, 9.2, 12.1, 15]) { const bd = new THREE.Mesh(bandGeo, BM.dark); bd.rotation.x = Math.PI / 2; bd.position.y = y; g.add(bd); }
+  // 裙座 + 检修孔 + 锚座法兰环
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(4.05, 5.15, 4.4, 40), BM.dark); skirt.position.y = 2.4; g.add(skirt);
+  const anch = new THREE.Mesh(new THREE.CylinderGeometry(5.45, 5.62, .45, 40), BM.wallLight); anch.position.y = .35; g.add(anch);
+  const smh = bx(1.15, 1.5, .5, flg, 4.35, 1.9, 2.1); smh.rotation.y = -1.12; g.add(smh);
+  // 前侧细长液位计：玻璃管 + 上下带法兰阀门 + 60% 黄绿液柱（仪表尺度，不再通长）
+  const glass = new THREE.MeshStandardMaterial({ color: 0xaebfc2, metalness: .1, roughness: .15, transparent: true, opacity: .4 });
+  const liq2 = new THREE.MeshStandardMaterial({ color: 0xb9c65a, emissive: 0x8a9426, emissiveIntensity: .5, transparent: true, opacity: .88 });
+  const vGeo = new THREE.CylinderGeometry(.3, .3, 1.2, 12), vfGeo = new THREE.CylinderGeometry(.44, .44, .16, 12);
+  for (const vy of [5.9, 11.7]) {
+    const v = new THREE.Mesh(vGeo, flg); v.rotation.x = Math.PI / 2; v.position.set(1.3, vy, 5.15); g.add(v);
+    const vf = new THREE.Mesh(vfGeo, flg); vf.rotation.x = Math.PI / 2; vf.position.set(1.3, vy, 4.75); g.add(vf);
   }
-  g.add(makeVessel([[0, 3], [2.5, 3.3], [4.6, 5.4], [4.6, 15.8], [4.2, 17], [3.0, 17.9], [1.5, 18.4], [0, 18.5]]));
-  const jacket = new THREE.Mesh(new THREE.CylinderGeometry(4.95, 4.95, 8, 44, 1, true, CONFIG.cutaway.start, CONFIG.cutaway.length), MAT.steelD);
-  jacket.position.y = 10.8; g.add(jacket);
-  const liq = new THREE.Mesh(new THREE.LatheGeometry([new THREE.Vector2(0, 3.5), new THREE.Vector2(2.3, 3.8), new THREE.Vector2(4.25, 5.6), new THREE.Vector2(4.25, 11.6), new THREE.Vector2(0, 11.6)], 44,
-    CONFIG.cutaway.start, CONFIG.cutaway.length), MAT.liquid);
-  g.add(liq);
-  const liqTop = new THREE.Mesh(new THREE.CircleGeometry(4.25, 44,
-    Math.PI / 2 - CONFIG.cutaway.start - CONFIG.cutaway.length, CONFIG.cutaway.length), MAT.liquidTop);
-  liqTop.rotation.x = -Math.PI / 2; liqTop.position.y = 11.6; g.add(liqTop);
-  const manway = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 1.1, 20), MAT.steel); manway.position.y = 18.5; g.add(manway);
+  const tg = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, 6, 12), glass); tg.position.set(1.3, 8.8, 5.6); g.add(tg);
+  const lc = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, 3.6, 10), liq2); lc.position.set(1.3, 7.8, 5.6); g.add(lc);
+  // 磁翻板液位计：浅色立柱 + 红白相间刻度条（Canvas 纹理）
+  const mg = bx(.5, 5, .3, BM.wallLight, -1.7, 8.8, 5.05); g.add(mg);
+  const sc = document.createElement('canvas'); sc.width = 12; sc.height = 120; const scx = sc.getContext('2d');
+  for (let i = 0; i < 15; i++) { scx.fillStyle = i % 2 ? '#d8dee0' : '#c25547'; scx.fillRect(0, i * 8, 12, 8); }
+  const scT = new THREE.CanvasTexture(sc); scT.colorSpace = THREE.SRGBColorSpace;
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(.34, 4.6), new THREE.MeshBasicMaterial({ map: scT }));
+  strip.position.set(-1.7, 8.8, 5.22); g.add(strip);
+  // 顶盖人孔（偏心，避开驱动轴）：颈管 + 法兰环 + 盖板 + 螺栓圈（InstancedMesh 省对象）
+  const mh = new THREE.Group(); mh.position.set(2.2, 0, 1.2); g.add(mh);
+  const mn = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, .7, 18), flg); mn.position.y = 18.95; mh.add(mn);
+  const mfl = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, .2, 18), flg); mfl.position.y = 19.3; mh.add(mfl);
+  const mcv = new THREE.Mesh(new THREE.CylinderGeometry(.88, .88, .16, 18), flg); mcv.position.y = 19.48; mh.add(mcv);
+  const d = new THREE.Object3D(), boltGeo = new THREE.CylinderGeometry(.09, .09, .3, 6);
+  const mb = new THREE.InstancedMesh(boltGeo, flg, 8);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; d.position.set(Math.cos(a) * .98, 19.4, Math.sin(a) * .98); d.rotation.set(0, 0, 0); d.updateMatrix(); mb.setMatrixAt(k, d.matrix); }
+  mh.add(mb);
+  // 驱动底座法兰 + 两只吊耳
+  const df = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, .24, 24), flg); df.position.y = 19.1; g.add(df);
+  const lugGeo = new THREE.TorusGeometry(.3, .09, 6, 14);
+  for (const s of [-1, 1]) { const lug = new THREE.Mesh(lugGeo, flg); lug.position.set(s * 1.45, 23.5, 0); g.add(lug); }
+  // 上筒体侧面人孔：径向短颈 + 法兰 + 盖板 + 螺栓
+  const man2 = new THREE.Group(); man2.rotation.y = -.95; man2.position.y = 14.2; g.add(man2);
+  const sn = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 1, 18), flg); sn.rotation.z = Math.PI / 2; sn.position.x = 4.98; man2.add(sn);
+  const sf = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, .22, 18), flg); sf.rotation.z = Math.PI / 2; sf.position.x = 5.62; man2.add(sf);
+  const scv = new THREE.Mesh(new THREE.CylinderGeometry(.92, .92, .16, 18), flg); scv.rotation.z = Math.PI / 2; scv.position.x = 5.82; man2.add(scv);
+  const sb = new THREE.InstancedMesh(boltGeo, flg, 8);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; d.position.set(5.72, Math.cos(a) * 1.33, Math.sin(a) * 1.33); d.rotation.set(0, 0, Math.PI / 2); d.updateMatrix(); sb.setMatrixAt(k, d.matrix); }
+  man2.add(sb);
+  // 顶部驱动装置（电机箱 + 散热片）保留
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 1.4, 20), MAT.steelD); base.position.y = 19.9; g.add(base);
   const coupling = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .8, 12), MAT.steelD); coupling.position.y = 20.6; g.add(coupling);
   const motor = new THREE.Group(); motor.position.y = 22.4;
@@ -804,22 +929,48 @@ function createStirredReactor() {
     const fin = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.9, 2.5), MAT.steelD); fin.position.x = -1.2 + k * .4; fin.position.y = -.2; motor.add(fin);
   }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, .5, 12), MAT.steelD); cap.position.y = 1.45; motor.add(cap);
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, .7, .5), MAT.motor); box.position.set(0, .3, 1.45); motor.add(box);
+  const mbox = new THREE.Mesh(new THREE.BoxGeometry(1.1, .7, .5), MAT.motor); mbox.position.set(0, .3, 1.45); motor.add(mbox);
   g.add(motor);
-  const ag = new THREE.Group();
+  // 搅拌轴：包覆壳内不可见，仅保留动画句柄
+  const ag = new THREE.Group(); ag.visible = false;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, 13, 10), MAT.steel); shaft.position.y = 12.2; ag.add(shaft);
-  for (const y of [7, 12]) {
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .6, 12), MAT.steel); hub.position.y = y; ag.add(hub);
-    for (const rot of [0, Math.PI / 2]) {
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(3.4, .55, .14), MAT.steel); blade.position.y = y; blade.rotation.y = rot; ag.add(blade);
-    }
-  }
   g.add(ag); agitator = ag;
-  g.add(createStructure(6, 16, [8.5, 15.5], 4.95));
-  addContactShadow(g, 11);
+  // 进料/出料/放空：三根带法兰管线落到地坪
+  g.add(makePipe([[4.85, 8.6, .73], [8.1, 8.6, 1.5], [8.1, .5, 1.5]], .34, MAT.orange, 1));
+  g.add(makePipe([[-4.0, 4.6, -1.66], [-7.4, 4.6, -3.1], [-7.4, .5, -3.1]], .34, MAT.teal, 1));
+  g.add(makePipe([[-3.9, 11.4, 2.9], [-6.6, 11.4, 5.4], [-6.6, .5, 5.4]], .3, MAT.frame, 1));
+  // 环形平台 ×2：格栅环板 + 24 根放射条 + 踢脚板 + 双扶手 + 14 立柱 + 托架（不动 createStructure，反应器专用）
+  const pm = new THREE.MeshStandardMaterial({ color: 0x6e747c, metalness: .75, roughness: .55, side: DS });
+  for (const [py, ir] of [[12.8, 5.02], [17.2, 4.66]]) {
+    const orr = ir + 2.05, railR = orr - .1;
+    const plate = new THREE.Mesh(new THREE.RingGeometry(ir, orr, 48, 1), pm); plate.rotation.x = -Math.PI / 2; plate.position.y = py; g.add(plate);
+    const spoke = new THREE.InstancedMesh(new THREE.BoxGeometry(orr - ir - .2, .08, .1), grateDark, 24);
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; d.position.set(Math.cos(a) * (ir + orr) / 2, py + .07, Math.sin(a) * (ir + orr) / 2); d.rotation.set(0, -a, 0); d.updateMatrix(); spoke.setMatrixAt(k, d.matrix); }
+    g.add(spoke);
+    const toe = new THREE.Mesh(new THREE.TorusGeometry(orr - .08, .05, 4, 48), BM.dark); toe.rotation.x = Math.PI / 2; toe.position.y = py + .32; g.add(toe);
+    const rg = new THREE.TorusGeometry(railR, .05, 4, 48);
+    for (const ry of [.55, 1.05]) { const r = new THREE.Mesh(rg, MAT.frame); r.rotation.x = Math.PI / 2; r.position.y = py + ry; g.add(r); }
+    const post = new THREE.InstancedMesh(new THREE.BoxGeometry(.07, 1.05, .07), MAT.frame, 14);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .12; d.position.set(Math.cos(a) * railR, py + .52, Math.sin(a) * railR); d.rotation.set(0, 0, 0); d.updateMatrix(); post.setMatrixAt(k, d.matrix); }
+    g.add(post);
+    const brk = new THREE.InstancedMesh(new THREE.BoxGeometry(orr - 4.5, .1, .12), MAT.frame, 8);
+    for (let k = 0; k < 8; k++) { const a = (k + .5) / 8 * Math.PI * 2; d.position.set(Math.cos(a) * (4.5 + orr) / 2, py - .62, Math.sin(a) * (4.5 + orr) / 2); d.rotation.set(0, -a, .45); d.updateMatrix(); brk.setMatrixAt(k, d.matrix); }
+    g.add(brk);
+  }
+  // 笼式直爬梯：地坪 → 顶层平台，带笼圈、踏步与到壳体的连接件
+  const lad = new THREE.Group(); lad.position.set(4.55, 0, 6.1); lad.rotation.y = Math.atan2(4.55, 6.1); g.add(lad);
+  const stG = new THREE.BoxGeometry(.14, 17.2, .26);
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(stG, MAT.frame); st.position.set(s * .34, 8.9, 0); lad.add(st); }
+  const rung = new THREE.InstancedMesh(new THREE.BoxGeometry(.7, .07, .07), MAT.frame, 16);
+  for (let k = 0; k < 16; k++) { d.position.set(0, 1.2 + k * 1.02, 0); d.rotation.set(0, 0, 0); d.updateMatrix(); rung.setMatrixAt(k, d.matrix); }
+  lad.add(rung);
+  const hoopG = new THREE.TorusGeometry(.52, .045, 5, 16);
+  for (const hy of [8.4, 10.3, 12.2, 14.1, 16]) { const hp = new THREE.Mesh(hoopG, MAT.frame); hp.rotation.x = Math.PI / 2; hp.position.y = hy; lad.add(hp); }
+  for (const ty of [4.5, 9.5, 14.5]) lad.add(bx(.14, .1, 2.7, MAT.frame, 0, ty, -1.22));
+  lad.add(bx(1.1, .15, 1.3, grateDark, 0, 17.3, -.2));
+  addContactShadow(g, 13);
   scene.add(g);
-}
-function createDistillationColumn(x, z, height) {
+}function createDistillationColumn(x, z, height) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(HERO);
   g.add(makeVessel([[0, 2.6], [2.6, 3.2], [3, 4], [3, height], [2.3, height + 1.8], [0, height + 2.6]], MAT.steelD));
   const skirt = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.1, 3, 40), MAT.steelD); skirt.position.y = 1.5; g.add(skirt);
@@ -949,6 +1100,15 @@ function createPipeRack(z, levels, x0, x1, slots = [-1.8, 0, 1.8], step = 12) {
   for (let i = 0; i < n - 1; i++) for (const y of levels) {
     d.position.set(x0 + (i + .5) * step, y, 0); d.updateMatrix(); beam.setMatrixAt(bi++, d.matrix);
   }
+  // S5 柱脚混凝土基墩：立柱不再直接插地
+  const fd = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, .5, 1.6),
+    new THREE.MeshStandardMaterial({ color: 0x74756d, roughness: .95, emissiveIntensity: 0 }), n * 2);
+  let fi = 0;
+  for (let i = 0; i < n; i++) for (const sz of [-1, 1]) {
+    d.position.set(x0 + i * step, .25, sz * 2.6); d.updateMatrix(); fd.setMatrixAt(fi++, d.matrix);
+  }
+  fd.instanceMatrix.needsUpdate = true; fd.computeBoundingSphere();
+  g.add(fd);
   post.instanceMatrix.needsUpdate = beam.instanceMatrix.needsUpdate = true;
   post.computeBoundingSphere(); beam.computeBoundingSphere();
   g.add(post, beam);
@@ -971,7 +1131,7 @@ function createRacks() {
     [[78, 14, -96], [78, 14, -70]], [[114, 14, -96], [114, 14, -70]],
     [[152, 14, -96], [152, 14, -68]], [[166, 14, -96], [166, 14, -54]],
   ];
-  for (const [a, b] of branches) scene.add(makePipe([a, b], .5, MAT.orange, .8));
+  for (const [a, b] of branches) { const m=[a[0]+(b[0]-a[0])*.5,a[1],a[2]+(b[2]-a[2])*.5]; scene.add(makePipe([a,m,b], .5, MAT.orange, .8)); }
   // 罐区进料支管
   scene.add(makePipe([[-198, 21, -96], [-198, 21, -20], [-198, 21, 30], [-198, 21, 52]], .45, MAT.teal, 2));
   // 贴地大管径地沟管（连通 CDU—FCC）
@@ -1046,7 +1206,7 @@ function createSiteDetail() {
   createPipeRack(96, [7, 10], -230, -60, [-1.6, 1.6], 14);
 
   // ---- 装卸区：罐区前方的装车鹤管 + 停车位 ----
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const x = -180 + i * 16;
     const riser = new THREE.Mesh(new THREE.CylinderGeometry(.28, .28, 7, 10), MAT.steelD);
     riser.position.set(x, 3.5, 150); scene.add(riser);
@@ -1097,6 +1257,67 @@ function createSiteDetail() {
   for (const [x, z] of [[-140, 44], [-72, 88], [-140, 132]]) {
     const stair = new THREE.Mesh(new THREE.BoxGeometry(2.4, .3, 5.2), MAT.frame);
     stair.position.set(x, 1.4, z + (z < 88 ? 2.4 : -2.4)); stair.rotation.x = .32; scene.add(stair);
+  }
+
+  // ---- S5 柱脚基础墩：双塔框架与反应区护架立柱落地处 ----
+  const pierG = new THREE.Group();
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0x74756d, roughness: .95, emissiveIntensity: 0 });
+  for (const [px, pz] of [[6, -16], [6, 10], [38, -16], [38, 10], [-104, -53], [-104, 37], [-36, -53], [-36, 37]])
+    pierG.add(bx(1.8, .8, 1.8, pierMat, px, .4, pz));
+  scene.add(pierG);
+
+  // ---- S6 运营痕迹：仓储月台托盘堆 + 集装箱堆场 ----
+  const pr = seededRandom(913);
+  const yardG = new THREE.Group();
+  const pallets = new THREE.InstancedMesh(new THREE.BoxGeometry(1.25, 1.3, 1.25),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, emissiveIntensity: 0 }), 64);
+  let pi2 = 0; const pd = new THREE.Object3D();
+  for (const [cx0, cz0, nx, nz] of [[137, 106, 4, 3], [166, 106, 3, 3]])
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (let lv = 0; lv < 2; lv++) {
+      pd.position.set(cx0 + i * 1.7 + pr() * .5, .75 + lv * 1.35, cz0 + j * 1.7 + pr() * .5);
+      pd.rotation.set(0, (pr() - .5) * .3, 0); pd.updateMatrix(); pallets.setMatrixAt(pi2, pd.matrix);
+      pallets.setColorAt(pi2, new THREE.Color().setHSL(.08 + pr() * .04, .25 + pr() * .2, .3 + pr() * .18)); pi2++;
+    }
+  pallets.count = pi2; pallets.instanceMatrix.needsUpdate = true;
+  if (pallets.instanceColor) pallets.instanceColor.needsUpdate = true;
+  pallets.computeBoundingSphere(); yardG.add(pallets);
+  const boxCols = [0x8a4a3a, 0x3d5a74, 0x767b7f, 0x8a4a3a, 0x3d5a74];
+  const contGeo = new THREE.BoxGeometry(6, 2.6, 2.6);
+  [[148, 110, .05, 0], [148, 110, -.02, 1], [160, 109, -.04, 0], [172, 111, .08, 0], [181, 108, .03, 0]].forEach(([cxx, czz, ry, st], i) => {
+    const cm = new THREE.Mesh(contGeo, new THREE.MeshStandardMaterial({ color: boxCols[i], roughness: .8, metalness: .25, emissiveIntensity: 0 }));
+    cm.position.set(cxx, st ? 3.95 : 1.3, czz); cm.rotation.y = ry; yardG.add(cm);
+  });
+  scene.add(yardG);
+
+  // ---- S6 厂前区后勤车辆：沿路网循环行驶（artEnvUpdate 驱动，带朝向）----
+  const env2 = scene.userData.env || (scene.userData.env = {}); env2.vehicles = env2.vehicles || [];
+  const vanBody = new THREE.MeshStandardMaterial({ color: 0xd9ddd6, roughness: .5, metalness: .2, emissiveIntensity: 0 });
+  const vanBody2 = new THREE.MeshStandardMaterial({ color: 0x9aa8ae, roughness: .5, metalness: .2, emissiveIntensity: 0 });
+  const cabG = new THREE.MeshStandardMaterial({ color: 0x35506e, roughness: .5, metalness: .3, emissiveIntensity: 0 });
+  const wheelG = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: .95, emissiveIntensity: 0 });
+  const mkVan = (bodyM) => {
+    const vg = new THREE.Group();
+    vg.add(bx(4, .25, 1.7, MAT.frame, 0, .45, 0));
+    vg.add(bx(2.7, 1.6, 1.8, bodyM, -.55, 1.35, 0));
+    vg.add(bx(1.2, 1.1, 1.7, cabG, 1.55, 1.2, 0));
+    for (const wx of [-1.5, 1.5]) for (const wz of [-.85, .85]) {
+      const w = cy(.4, .3, wheelG, wx, .4, wz, 10); w.rotation.x = Math.PI / 2; vg.add(w);
+    }
+    return vg;
+  };
+  const vanRoutes = [
+    { wp: [[-70, 34.2], [140.5, 34.2], [140.5, -104.6], [-70, -104.6]], sp: 12.5, ph: .05 },
+    { wp: [[-70, 37.8], [140.5, 37.8], [140.5, -103.4], [-70, -103.4]], sp: 10.5, ph: .55 },
+    { wp: [[-48, 32.6], [139, 32.6], [139, -50], [-48, -50]], sp: 9, ph: .3 },
+  ];
+  for (const rt of vanRoutes) {
+    const vg = mkVan(pr() > .5 ? vanBody : vanBody2); scene.add(vg);
+    const seg = []; let total = 0;
+    for (let k = 0; k < rt.wp.length; k++) {
+      const a = rt.wp[k], b = rt.wp[(k + 1) % rt.wp.length];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push(L); total += L;
+    }
+    env2.vehicles.push({ g: vg, wp: rt.wp, seg, total, sp: rt.sp, t: rt.ph });
   }
 }
 
@@ -1840,7 +2061,7 @@ function panelKPI(seed) {
     g.fillStyle = col; g.textAlign = 'right'; g.font = '600 24px "Bahnschrift",sans-serif';
     g.fillText((v * 100).toFixed(1) + '%', 962, y); g.textAlign = 'left';
   });
-  // 底部：两级脑健康度（一长一短两条，直观读出"1 大 + N 小"）
+  // 底部：两级脑运行状态条（一长一短两条，直观读出"1 大 + N 小"）
   g.fillStyle = 'rgba(9,30,52,.8)'; rr(g, 62, 540, 900, 26, 13); g.fill();
   g.strokeStyle = 'rgba(90,200,250,.28)'; g.lineWidth = 1.4; g.stroke();
   // 大脑：占 1 段
@@ -1848,12 +2069,12 @@ function panelKPI(seed) {
   g.fillStyle = 'rgba(150,235,255,.98)'; g.font = '600 20px "Microsoft YaHei",sans-serif';
   g.textAlign = 'left'; g.fillText('大脑 1', 168, 558);
   // 小脑：6 段小方块
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     g.fillStyle = 'rgba(126,240,192,.8)';
     rr(g, 258 + i * 34, 546, 26, 14, 5); g.fill();
   }
   g.fillStyle = 'rgba(126,240,192,.95)'; g.font = '600 20px "Microsoft YaHei",sans-serif';
-  g.fillText('端侧小脑 6/6 在线', 468, 558);
+  g.fillText('端侧小脑 7/7 在线', 468, 558);
   g.fillStyle = 'rgba(110,160,196,.8)'; g.font = '400 20px "Microsoft YaHei",sans-serif';
   g.textAlign = 'right'; g.fillText('全端侧 · 数据不出厂', 954, 558);
   return c;
@@ -2122,9 +2343,9 @@ function createPanels() {
     tgl.textContent = dock.classList.contains('hidden') ? '◨ 数据面板' : '◧ 数据面板';
   });
   // 屏幕空间信息栏：六块面板各自绘制到固定 DOM 画布，不再作为 3D 平面
-  const PANEL_KINDS = [0, 2, 1, 5, 3, 4];   // KPI、智能体诊断、趋势、告警、塔剖面、知识检索
+  const PANEL_KINDS = [0, 2, 5, 1, 3, 4];   // KPI、智能体诊断、趋势、告警、塔剖面、知识检索
   window.__panelCanvases = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const cv = document.getElementById('pc' + i);
     if (!cv) continue;
     paintPanel(cv, PANEL_KINDS[i], 3 + i * 7);
@@ -2161,63 +2382,762 @@ function createPanels() {
   }, 8000);
 }
 
+
+/* ========== NEXT：真实工艺厂区与全端侧两级脑 ========== */
+const NEXT = { mode: 'overview', selected: null, brainLost: false, time: 0, labels: [], flows: [], buildings: [], pickables: [], core: null, hub: null, robots: [], routes: [], robotHub: null };
+const PALETTE = { ink: 0x162936, steel: 0xaebcc4, teal: 0x40c9c0, amber: 0xeab663, glass: 0x5a9eaa, green: 0x69d6a0, red: 0xe88467 };
+const BM = {
+  wall: new THREE.MeshStandardMaterial({ color: 0x83939b, metalness: .32, roughness: .7 }),
+  wallLight: new THREE.MeshStandardMaterial({ color: 0xb7c2c5, metalness: .25, roughness: .65 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x273b46, metalness: .5, roughness: .5 }),
+  roof: new THREE.MeshStandardMaterial({ color: 0x586e79, metalness: .65, roughness: .44 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x315768, metalness: .45, roughness: .18, transparent: true, opacity: .88, clearcoat: 1 }),
+  glassLit: new THREE.MeshStandardMaterial({ color: 0x426e78, emissive: 0x87b4ac, emissiveIntensity: .3, metalness: .25, roughness: .26 }),
+  amber: new THREE.MeshStandardMaterial({ color: 0xbc853d, metalness: .55, roughness: .4 }),
+  green: new THREE.MeshStandardMaterial({ color: 0x4a7163, metalness: .3, roughness: .65 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xcbd3d4, metalness: .5, roughness: .42 }),
+};
+function bx(w,h,d,mat,x=0,y=0,z=0) { const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); return m; }
+function cy(r,h,mat,x=0,y=0,z=0,n=20) { const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,n),mat); m.position.set(x,y,z); return m; }
+function line3(a,b,rad,mat) { const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=B.clone().sub(A); const m=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,v.length(),6),mat); m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()); return m; }
+function roofSign(text,w=30,bg='#203640',fg='#d9efec') {
+  const c=document.createElement('canvas');c.width=768;c.height=128;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,768,128);x.fillStyle=fg;x.font='600 48px "Microsoft YaHei"';x.textAlign='center';x.textBaseline='middle';x.fillText(text,384,66);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/6),new THREE.MeshBasicMaterial({map:t,side:DS}));return m;
+}
+function factoryBuilding({x,z,w,d,h,name,type='hall'}) {
+  const g=new THREE.Group();g.position.set(x,0,z);
+  g.add(bx(w+1,.6,d+1,BM.dark,0,.3,0));g.add(bx(w,h,d,BM.wall,0,h/2+.6,0));
+  for(let xx=-w/2+.5;xx<=w/2;xx+=4){g.add(bx(.15,h+.2,.22,BM.wallLight,xx,h/2+.6,d/2+.12));g.add(bx(.15,h+.2,.22,BM.wallLight,xx,h/2+.6,-d/2-.12));}
+  for(let zz=-d/2+.5;zz<=d/2;zz+=4)g.add(bx(.22,h+.2,.15,BM.wallLight,w/2+.12,h/2+.6,zz));
+  g.add(bx(w+1,1,d+1,BM.roof,0,h+1.1,0));
+  if(type==='hall'){
+    for(let xx=-w/2+5;xx<w/2-2;xx+=8){g.add(bx(5,2.4,.18,BM.glassLit,xx,h-2,d/2+.14));g.add(bx(5,2.4,.18,BM.glassLit,xx,h-2,-d/2-.14));}
+    for(let zz=-d/2+3;zz<d/2;zz+=6)g.add(bx(.18,2.4,4,BM.glass,w/2+.14,h-2,zz));
+    g.add(bx(8,6,.24,BM.dark,-w*.22,3.6,d/2+.18));g.add(bx(11,.35,3,BM.roof,-w*.22,7,d/2+1.4));
+    for(let i=0;i<3;i++){const xx=-w*.3+i*w*.3;g.add(cy(1.4,2.2,BM.dark,xx,h+2.6,0));g.add(cy(1.65,.25,BM.wallLight,xx,h+3.8,0));}
+  } else {
+    for(const yy of [h*.38,h*.72]){g.add(bx(w*.88,2.8,.2,BM.glassLit,0,yy,d/2+.14));g.add(bx(.2,2.8,d*.8,BM.glassLit,w/2+.14,yy,0));}
+    for(let xx=-w*.4;xx<w*.42;xx+=3)g.add(bx(.18,h*.55,.55,BM.wallLight,xx,h*.54,d/2+.4));
+    g.add(bx(w*.45,.4,4,BM.roof,-w*.18,4,d/2+2));for(let i=0;i<4;i++)g.add(bx(3,1.8,2,BM.dark,-w*.3+i*w*.2,h+2,0));
+  }
+  const sign=roofSign(name,Math.min(w*.64,36));sign.position.set(0,h*.62,d/2+.32);g.add(sign);
+  g.userData.facility=name;g.traverse(o=>{if(o.isMesh)o.userData.facility=name;});NEXT.buildings.push(g);NEXT.pickables.push(g);scene.add(g);return g;
+}
+function createHeroEquipment(){
+  // 原精细模型按真实台数阵列化：3 流化床、3 反应器、双塔、三级冷凝
+  const beds=[],reactors=[];
+  scene.traverse(o=>{if(o.isGroup&&Math.abs(o.scale.x-HERO)<.01){if(Math.abs(o.position.x+30)<.01)beds.push(o);if(Math.abs(o.position.x+4)<.01)reactors.push(o);}});
+  const bed0=beds[0],reactor0=reactors[0];
+  if(bed0){bed0.position.set(-88,0,-7);bed0.scale.setScalar(.92);for(const z of [-39,25]){const q=bed0.clone(true);q.position.set(-88,0,z);scene.add(q);}}
+  if(reactor0){reactor0.position.set(-51,0,-7);reactor0.scale.setScalar(1.25);for(const z of [-39,25]){const q=reactor0.clone(true);q.position.set(-51,0,z);scene.add(q);}}
+  // 三级冷凝：每台有独立支座、管口与检修空间，沿分离厂房外侧排布
+  for(let i=0;i<3;i++){
+    const x=45+i*13,z=-4,y=15+i*2;const h=makeHorizontalVessel(2.15,8.4,MAT.steel);h.position.set(x,y,z);h.rotation.y=Math.PI/2;scene.add(h);
+    for(const dx of [-3,3]){scene.add(bx(1.1,y-1,3.5,BM.dark,x+dx,(y-1)/2,z));scene.add(bx(1.4,.4,4,BM.wallLight,x+dx,y-1,z));}
+    scene.add(makePipe([[x-4,y,z],[x-6,y,z],[x-6,4,z],[x+4,4,z]],.32,i===1?MAT.orange:MAT.teal,1));
+    const lb=roofSign(`E-30${i+1} · ${i+1}级冷凝`,12,'#35515c');lb.position.set(x,y+3,z+2.3);scene.add(lb);
+  }
+  // 设备身份铭牌与分区地坪
+  const marks=[['FB-101 / 102 / 103 · 流化床×3',-88,45,7],['R-201 / 202 / 203 · 大型反应器×3',-51,45,7],['T-301 / T-302 · 双塔精馏',23,80,-2]];
+  for(const [t,x,y,z] of marks){const lb=roofSign(t,27,'#29424b','#d5e5e2');lb.position.set(x,y,z);scene.add(lb);}
+  for(const [x,z,w,d] of [[-70,-8,65,88],[18,-2,25,30],[58,-4,52,27]])scene.add(bx(w,.15,d,new THREE.MeshStandardMaterial({color:0x52656a,roughness:.9}),x,.28,z));
+}function createIndustrialHall({x,z,w,d,h,name,roof='saw',color=0x8a9aa0}){
+  if(!BM.wall.map){const c=document.createElement('canvas');c.width=128;c.height=128;const q=c.getContext('2d');q.fillStyle='#d2d5d2';q.fillRect(0,0,128,128);for(let x=0;x<128;x+=16){q.fillStyle=x%32?'#c3c9c8':'#e0e1dc';q.fillRect(x,0,2,128);}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,3);t.colorSpace=THREE.SRGBColorSpace;BM.wall.map=t;BM.wall.needsUpdate=true;}
+  const g=new THREE.Group();g.position.set(x,0,z);const wall=new THREE.MeshStandardMaterial({color,metalness:.38,roughness:.66});const trim=BM.wallLight;
+  g.add(bx(w+2,.8,d+2,BM.dark,0,.4,0));g.add(bx(w,h,d,wall,0,h/2+.8,0));
+  // 主立面分跨：立柱、窗带、门洞、防撞护脚形成尺度层级
+  for(let xx=-w/2;xx<=w/2+.1;xx+=w/6){g.add(bx(.45,h+.5,.5,trim,xx,h/2+.8,d/2+.2));g.add(bx(.45,h+.5,.5,trim,xx,h/2+.8,-d/2-.2));}
+  for(let zz=-d/2;zz<=d/2+.1;zz+=d/4){g.add(bx(.5,h+.5,.45,trim,w/2+.2,h/2+.8,zz));}
+  for(let xx=-w*.36;xx<w*.4;xx+=w*.18){g.add(bx(w*.13,2.8,.2,BM.glassLit,xx,h*.67,d/2+.27));g.add(bx(w*.13,.16,.35,BM.dark,xx,h*.67,d/2+.4));}
+  for(let i=0;i<3;i++){const xx=-w*.29+i*w*.29;g.add(bx(w*.16,h*.36,.24,BM.dark,xx,h*.18+.8,d/2+.27));g.add(bx(w*.17,.4,2.8,BM.roof,xx,h*.38+1,d/2+1.4));for(const s of [-1,1])g.add(bx(.4,1.2,.4,BM.amber,xx+s*w*.09,1.2,d/2+1.6));}
+  if(roof==='saw'){
+    // 锯齿天窗厂房：采光带朝向一致，轮廓与普通仓库拉开
+    const bays=5,bw=w/bays;for(let i=0;i<bays;i++){const xx=-w/2+bw*(i+.5);const r=bx(bw+.2,.5,d+1,BM.roof,xx,h+1,0);g.add(r);g.add(bx(bw*.84,3,.2,BM.glassLit,xx,h+2.2,-d*.18));const slope=bx(bw*.92,.3,d*.82,BM.roof,xx,h+3,d*.08);slope.rotation.z=-.15;g.add(slope);}
+  }else if(roof==='monitor'){
+    g.add(bx(w+1,.8,d+1,BM.roof,0,h+1,0));g.add(bx(w*.7,4,d*.38,wall,0,h+3,0));
+    for(const side of [-1,1])g.add(bx(w*.62,2,.18,BM.glassLit,0,h+3,side*d*.2));
+    g.add(bx(w*.73,.5,d*.43,BM.roof,0,h+5.2,0));
+  }else{
+    g.add(bx(w+1,.7,d+1,BM.roof,0,h+1,0));for(let i=0;i<4;i++){const xx=-w*.32+i*w*.21;g.add(cy(1.5,2.2,BM.dark,xx,h+2.5,0));g.add(cy(1.8,.25,trim,xx,h+3.7,0));}
+  }
+  // 侧墙风管、室外梯、标识
+  for(let i=0;i<3;i++){const z0=-d*.28+i*d*.28;g.add(bx(1.6,1.6,4,BM.dark,w/2+1,h*.6,z0));g.add(cy(.55,h*.55,BM.dark,w/2+1,h*.28,z0));}
+  const sign=roofSign(name,Math.min(w*.62,34),'#243e47','#d9e8e4');sign.position.set(0,h*.84,d/2+.38);g.add(sign);
+  g.userData.facility=name;g.traverse(o=>{if(o.isMesh)o.userData.facility=name;});NEXT.buildings.push(g);NEXT.pickables.push(g);scene.add(g);return g;
+}
+function createCampusNext(){
+  createHeroEquipment();
+  // 与主设备贴合的厂房：开放框架用于大型塔器，封闭厂房用于辅助和配套设施
+  createIndustrialHall({x:-143,z:-8,w:42,d:82,h:22,name:'原料与催化剂准备厂房',roof:'saw',color:0x87999b});
+  createIndustrialHall({x:96,z:-6,w:33,d:48,h:20,name:'分离与冷凝辅助厂房',roof:'monitor',color:0x94a2a5});
+  factoryBuilding({x:-118,z:82,w:42,d:26,h:16,name:'中央控制与智能算力中心',type:'office'});
+  factoryBuilding({x:-60,z:88,w:34,d:24,h:13,name:'质量分析与实验中心',type:'office'});
+  createIndustrialHall({x:79,z:88,w:50,d:28,h:17,name:'公用工程与变配电厂房',roof:'flat',color:0x829297});
+  createIndustrialHall({x:160,z:76,w:52,d:28,h:15,name:'成品仓储与智能装卸',roof:'monitor',color:0x89999d});
+  createIndustrialHall({x:7,z:92,w:44,d:23,h:12,name:'机器人集成调度与机库',roof:'flat',color:0x6e858b});
+  // 机库前五个泊位及自动充电桩
+  for(let i=0;i<5;i++){const x=-9+i*8;scene.add(bx(6,.1,16,BM.dark,x,.5,111));scene.add(bx(.14,.12,16,BM.amber,x-3,.56,111));scene.add(bx(5,5,.4,BM.dark,x,3,104));scene.add(bx(3.8,.25,.2,new THREE.MeshBasicMaterial({color:0x7ccdc0}),x,5.4,104.3));scene.add(bx(.6,1.2,.6,BM.amber,x+2,1,108));}
+  // 双塔与冷凝装置的开放框架、连桥及检修吊装梁
+  const frame=new THREE.Group();
+  for(const x of [6,38])for(const z of [-16,10])frame.add(bx(.65,78,.65,BM.dark,x,39,z));
+  for(const y of [16,32,48,64,77]){frame.add(bx(33,.5,.5,BM.dark,22,y,-16));frame.add(bx(.5,.5,27,BM.dark,6,y,-3));frame.add(bx(.5,.5,27,BM.dark,38,y,-3));}
+  for(const x of [6,38]){frame.add(line3([x,0,-16],[x,32,10],.2,BM.dark));frame.add(line3([x,32,-16],[x,64,10],.2,BM.dark));}
+  frame.add(bx(33,.65,3,BM.dark,22,50,8));frame.add(bx(33,.15,.15,BM.amber,22,51.2,9.3));scene.add(frame);
+  // 反应区开放护架：细柱、分层平台、斜撑，不遮挡三台流化床与三台反应器
+  const openFrame=new THREE.Group();openFrame.position.set(-70,0,-8);
+  for(const xx of [-34,34])for(const zz of [-45,45])openFrame.add(bx(.5,53,.5,BM.dark,xx,26.5,zz));
+  for(const yy of [17,34,52]){openFrame.add(bx(69,.45,.45,BM.dark,0,yy,-45));openFrame.add(bx(.45,.45,91,BM.dark,-34,yy,0));}
+  for(const xx of [-34,34]){openFrame.add(line3([xx,0,-45],[xx,26,0],.14,BM.dark));openFrame.add(line3([xx,26,0],[xx,52,45],.14,BM.dark));}scene.add(openFrame);
+  // 厂际管线、管廊桥和可维护通道
+  scene.add(makePipe([[-110,18,-51],[-110,18,-58],[35,18,-58],[35,18,-18]],.65,MAT.teal,2));
+  scene.add(makePipe([[42,14,6],[60,14,6],[60,14,28],[124,14,28]],.55,MAT.orange,2));
+  // 冷凝分级回流总管：接收三级冷凝支路，避免设备管口止于空地
+  scene.add(makePipe([[37,4,-4],[37,4,-18],[77,4,-18],[77,14,-4]],.42,MAT.teal,1.2));
+  scene.add(makePipe([[-112,10,35],[-112,10,58],[-60,10,58],[-60,10,76]],.35,BM.dark,1.5));
+  // 综合管廊的补充横向跨接，形成园区网络而不是孤立线路
+  for(const z of [-28,5,65]){scene.add(makePipe([[-142,8,z],[-118,8,z],[-118,8,35],[-52,8,35]],.38,MAT.steelD,1.2));}
+  // S4 草坪：不规则多边形色块 + 浅色步道，破掉贴纸感
+  const lawnRnd=seededRandom(613);
+  const lawnMat=new THREE.MeshStandardMaterial({color:0x44634f,roughness:1,emissiveIntensity:0});
+  const walkMat=new THREE.MeshStandardMaterial({color:0x939a8c,roughness:1,emissiveIntensity:0});
+  for(const [x,z,w,d,walk] of [[-186,-5,30,45,1],[176,-6,30,30,0],[-8,66,50,10,1],[20,66,32,12,0]]){
+    const hw=w/2,hd=d/2,sh=new THREE.Shape();
+    [[x-hw,z-hd],[x,z-hd],[x+hw,z-hd],[x+hw,z],[x+hw,z+hd],[x,z+hd],[x-hw,z+hd],[x-hw,z]].forEach(([px,pz],i)=>{
+      const jx=px+(lawnRnd()*2-1)*1.8,jz=pz+(lawnRnd()*2-1)*1.8;
+      if(i===0)sh.moveTo(jx,-jz);else sh.lineTo(jx,-jz);
+    });
+    sh.closePath();
+    const lm=new THREE.Mesh(new THREE.ShapeGeometry(sh),lawnMat);lm.rotation.x=-Math.PI/2;lm.position.y=.32;scene.add(lm);
+    if(walk)scene.add(bx(w*.7,.06,2,walkMat,x+(lawnRnd()*6-3),.36,z+(lawnRnd()*4-2)));
+  }
+  factoryBuilding({x:-202,z:24,w:18,d:10,h:7,name:'厂区综合门禁',type:'office'});
+  // 水处理设施：澄清池补周边堰 / 中心配水井 / 旋转刮泥桥（M6）
+  const clrEnv=scene.userData.env||(scene.userData.env={});clrEnv.clarifiers=clrEnv.clarifiers||[];
+  const weirMat=new THREE.MeshStandardMaterial({color:0xa8aca6,roughness:.9,side:DS,emissiveIntensity:0});
+  [[190,-16,.1],[210,-16,-.13],[190,4,.11],[210,4,-.09]].forEach(([x,z,sp])=>{
+    scene.add(cy(8,1.6,BM.dark,x,.8,z,40));
+    scene.add(cy(7.3,.12,new THREE.MeshStandardMaterial({color:0x4f8f98,metalness:.2,roughness:.25,emissiveIntensity:0}),x,1.7,z,40));
+    const weir=new THREE.Mesh(new THREE.CylinderGeometry(7.75,7.75,.9,40,1,true),weirMat);weir.position.set(x,1.9,z);scene.add(weir);
+    scene.add(cy(1.3,2.6,BM.wallLight,x,2.1,z,16));
+    scene.add(cy(.5,2,BM.dark,x,1.5,z));
+    const br=new THREE.Group();br.position.set(x,2.45,z);
+    br.add(bx(15,.3,.7,BM.wallLight,0,0,0));
+    br.add(bx(15,.06,.06,BM.wallLight,0,.8,-.36));br.add(bx(15,.06,.06,BM.wallLight,0,.8,.36));
+    for(let k=0;k<6;k++){br.add(bx(.06,.85,.06,BM.dark,-7.2+2.9*k,.42,-.36));br.add(bx(.06,.85,.06,BM.dark,-7.2+2.9*k,.42,.36));}
+    scene.add(br);clrEnv.clarifiers.push({b:br,sp});
+  });
+  createIndustrialHall({x:190,z:39,w:28,d:15,h:8,name:'消防与应急保障',roof:'flat',color:0x8d9695});
+  scene.add(bx(30,.25,17,new THREE.MeshStandardMaterial({color:0x386c77,metalness:.3,roughness:.2}),169,.4,-33));
+  for(let x=-215;x<220;x+=18){scene.add(bx(7,.04,3.5,BM.dark,x,.34,122));scene.add(bx(.16,.05,3.5,BM.white,x-3.5,.38,122));}
+  for(let i=0;i<4;i++){const x=142+i*11;scene.add(bx(9,1.2,3,BM.dark,x,1.2,101));scene.add(bx(8,.4,4,BM.roof,x,5,94));}
+  createLandscape();
+}
+function createLandscape(){
+  // M7 行道树：三种冠形 + 尺寸/色相/位置抖动，打破等距矩阵感
+  const trunk=new THREE.MeshStandardMaterial({color:0x4d4439,roughness:1,emissiveIntensity:0});
+  const crownMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,emissiveIntensity:0});
+  const pts=[];for(let x=-220;x<220;x+=15)pts.push([x,129]);for(let z=-95;z<115;z+=16)pts.push([-232,z]);
+  const rnd=seededRandom(417),d=new THREE.Object3D(),col=new THREE.Color();
+  const N=pts.length,kind=[],kc=[0,0,0];
+  for(let i=0;i<N;i++){const k=i%3;kind.push(k);kc[k]++;}
+  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.45,4,7),trunk,N);
+  const geos=[new THREE.IcosahedronGeometry(2.8,1),new THREE.ConeGeometry(2.2,6,7),new THREE.IcosahedronGeometry(2.2,1)];
+  const crowns=geos.map((g2,k)=>new THREE.InstancedMesh(g2,crownMat,kc[k]));
+  const ci=[0,0,0];let n=0;
+  for(const [x,z] of pts){
+    const px=x+(rnd()*6-3),pz=z+(rnd()*6-3),k=kind[n],s=.85+rnd()*.4;
+    d.position.set(px,2,pz);d.rotation.set(0,0,0);d.scale.set(1,s,1);d.updateMatrix();trunks.setMatrixAt(n,d.matrix);
+    if(k===0){d.position.set(px,4.6+rnd()*1.2,pz);d.scale.set(s*(.85+rnd()*.3),s*(.6+rnd()*.2),s*(.85+rnd()*.3));}
+    else if(k===1){d.position.set(px,5+rnd()*.8,pz);d.scale.set(s*(.8+rnd()*.3),s*(.85+rnd()*.3),s*(.8+rnd()*.3));}
+    else{d.position.set(px,6.2+rnd()*1.2,pz);d.scale.set(s*(.7+rnd()*.25),s*(1.6+rnd()*.5),s*(.7+rnd()*.25));}
+    d.rotation.set(0,rnd()*6.28,0);d.updateMatrix();crowns[k].setMatrixAt(ci[k],d.matrix);
+    col.setHSL(.33+rnd()*.12,.25+rnd()*.17,.22+rnd()*.13);crowns[k].setColorAt(ci[k],col);ci[k]++;n++;
+  }
+  trunks.instanceMatrix.needsUpdate=true;trunks.computeBoundingSphere();
+  for(const c of crowns){c.instanceMatrix.needsUpdate=true;c.computeBoundingSphere();if(c.instanceColor)c.instanceColor.needsUpdate=true;}
+  // S4 低矮灌丛：不规则撒在厂房边缘与草坪边界
+  const shrubs=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.2,0),crownMat,40);
+  const anchors=[[-143,-8,42,82],[96,-6,33,48],[-118,82,42,26],[-60,88,34,24],[79,88,50,28],[160,76,52,28],[7,92,44,23],[-186,-5,30,45],[176,-6,30,30],[-8,66,50,10],[20,66,32,12]];
+  for(let i=0;i<40;i++){
+    const a=anchors[Math.floor(rnd()*anchors.length)],side=Math.floor(rnd()*4),off=2.5+rnd()*3.5;
+    let sxp,szp;
+    if(side===0){sxp=a[0]-a[2]/2+rnd()*a[2];szp=a[1]-a[3]/2-off;}
+    else if(side===1){sxp=a[0]-a[2]/2+rnd()*a[2];szp=a[1]+a[3]/2+off;}
+    else if(side===2){sxp=a[0]-a[2]/2-off;szp=a[1]-a[3]/2+rnd()*a[3];}
+    else{sxp=a[0]+a[2]/2+off;szp=a[1]-a[3]/2+rnd()*a[3];}
+    const ss=.5+rnd()*.7;
+    d.position.set(sxp,.4+ss*.55,szp);d.rotation.set(0,rnd()*6.28,0);
+    d.scale.set(ss*(.8+rnd()*.5),ss,ss*(.8+rnd()*.5));d.updateMatrix();
+    shrubs.setMatrixAt(i,d.matrix);
+    col.setHSL(.3+rnd()*.12,.25+rnd()*.15,.18+rnd()*.1);shrubs.setColorAt(i,col);
+  }
+  shrubs.instanceMatrix.needsUpdate=true;shrubs.computeBoundingSphere();
+  if(shrubs.instanceColor)shrubs.instanceColor.needsUpdate=true;
+  scene.add(trunks);for(const c of crowns)scene.add(c);scene.add(shrubs);
+}
+function holoText(text,sub,color='#8ee8df',w=360,opts={}){
+  const c=document.createElement('canvas');c.width=512;c.height=144;const x=c.getContext('2d');x.clearRect(0,0,512,144);x.fillStyle=opts.bg||'rgba(9,27,35,.88)';x.beginPath();x.roundRect(12,10,488,120,12);x.fill();x.strokeStyle=color;x.lineWidth=opts.stroke||2;x.stroke();x.fillStyle='#e6f5f2';x.font='600 36px "Microsoft YaHei"';x.textAlign='center';x.fillText(text,256,60);x.fillStyle=color;x.font='400 22px Bahnschrift';x.fillText(sub,256,101);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,depthWrite:false}));s.scale.set(18,5.1,1);s.renderOrder=30;return s;
+}
+function createBrainHub(){
+  const base=new THREE.Group();base.position.set(-118,17,82);base.add(cy(10,.7,BM.dark,0,0,0,48));
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(9,.16,6,64),new THREE.MeshBasicMaterial({color:PALETTE.amber,transparent:true,opacity:.65,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.y=.6;base.add(ring);
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;base.add(bx(.45,2.5,.45,BM.amber,Math.cos(a)*8,1.5,Math.sin(a)*8));}scene.add(base);NEXT.hub=base;
+  const core=new THREE.Group();core.position.set(-118,42,82);
+  const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(5.2,3),new THREE.MeshPhysicalMaterial({color:0x66b7b4,emissive:0x276e73,emissiveIntensity:.5,metalness:.15,roughness:.22,transparent:true,opacity:.72,clearcoat:1,depthWrite:false}));core.add(orb);
+  const wire=new THREE.Mesh(new THREE.IcosahedronGeometry(7.3,2),new THREE.MeshBasicMaterial({color:PALETTE.amber,wireframe:true,transparent:true,opacity:.36,depthWrite:false}));core.add(wire);
+  const orbit=new THREE.Mesh(new THREE.TorusGeometry(10,.09,5,80),new THREE.MeshBasicMaterial({color:PALETTE.amber,transparent:true,opacity:.55,depthWrite:false}));orbit.rotation.x=1.05;core.add(orbit);
+  const orbit2=orbit.clone();orbit2.scale.setScalar(1.18);orbit2.rotation.set(.4,.9,0);core.add(orbit2);
+  const label=holoText('中枢大脑','PLANT INTELLIGENCE · ON-PREMISE','#eac77e');label.position.set(0,14,0);core.add(label);
+  scene.add(core);NEXT.core={g:core,orb,wire,orbit,orbit2};NEXT.pickables.push(core);core.userData.facility='中枢大脑';
+}
+const UNIT_DEFS=[
+ {name:'流化床小脑',tag:'FB-101/102/103 · LOCAL',x:-88,y:45,z:7,color:0x63dbc0,focus:'流化床',desc:'三台流化床分组监测 · 床层压降、转化率软测量与飞温预警'},
+ {name:'反应器小脑',tag:'R-201/202/203 · LOCAL',x:-51,y:41,z:7,color:0x63dbc0,focus:'反应器',desc:'三台大型反应器 · 异常检测与操作窗口建议'},
+ {name:'精馏塔小脑',tag:'T-301/302 · LOCAL',x:26,y:58,z:-2,color:0x63dbc0,focus:'精馏塔',desc:'双塔组成软测量 · 液泛预警 · 回流比优化'},
+ {name:'冷凝器小脑',tag:'E-301/302/303 · LOCAL',x:58,y:27,z:-4,color:0x63dbc0,focus:'冷凝器',desc:'三级冷凝传热效率跟踪 · 污垢趋势与清洗时机'},
+ {name:'公用工程小脑',tag:'UTILITY · PLANT',x:85,y:26,z:88,color:0x83bddd,focus:'公用工程厂房',desc:'蒸汽、循环水与仪空气供需预测及调优'},
+ {name:'安全报警小脑',tag:'SIS · INDEPENDENT',x:-96,y:27,z:83,color:0xe7a16f,focus:'安全与报警',desc:'报警泛滥抑制与初筛 · 仅初筛不作处置'},
+ {name:'质量小脑',tag:'QUALITY · PLANT',x:-59,y:22,z:88,color:0x83bddd,focus:'质量分析中心',desc:'质量预测 · 化验与工况对齐 · 归因初筛'},
+];
+function createUnitNodes(){
+  for(const u of UNIT_DEFS){
+    const g=new THREE.Group();g.position.set(u.x,u.y,u.z);
+    const cage=new THREE.Mesh(new THREE.OctahedronGeometry(1.5,0),new THREE.MeshBasicMaterial({color:u.color,wireframe:true,transparent:true,opacity:.8,depthWrite:false}));
+    const core=new THREE.Mesh(new THREE.OctahedronGeometry(.55,0),new THREE.MeshBasicMaterial({color:u.color}));g.add(cage,core);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(2.1,.045,5,40),new THREE.MeshBasicMaterial({color:u.color,transparent:true,opacity:.5,depthWrite:false}));ring.rotation.x=1.2;g.add(ring);
+    const status=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),new THREE.MeshBasicMaterial({color:PALETTE.green}));status.position.set(1.8,0,0);g.add(status);
+    const label=holoText(u.name,u.tag,u===UNIT_DEFS[5]?'#e7a16f':'#91dcd5');label.scale.set(13.5,3.8,1);label.position.set(0,5.5,0);g.add(label);g.add(cy(.16,3,BM.dark,0,-2.4,0,8));
+    const labelLocal=holoText(u.name,'LOCAL · 仅监测报警','#e7b06a');labelLocal.scale.set(13.5,3.8,1);labelLocal.position.set(0,5.5,0);labelLocal.visible=false;g.add(labelLocal);
+    g.userData.unit=u;g.userData.facility=u.focus;g.traverse(o=>{o.userData.unit=u;});scene.add(g);NEXT.pickables.push(g);
+    const a=new THREE.Vector3(u.x,u.y+1,u.z),b=new THREE.Vector3(-118,42,82);const mid=a.clone().lerp(b,.5);mid.y=Math.max(a.y,b.y)+18;
+    const curve=new THREE.QuadraticBezierCurve3(a,mid,b);const mat=new THREE.MeshBasicMaterial({color:u.color,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false});
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,48,.045,4,false),mat);scene.add(tube);
+    const N=12,geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage));const pts=new THREE.Points(geo,new THREE.PointsMaterial({map:DOT_TEX,color:u.color,size:1.25,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));pts.frustumCulled=false;scene.add(pts);
+    NEXT.flows.push({g,cage,core,ring,status,label,labelLocal,tube,pts,curve,u,phase:Math.random()*6.28});
+  }
+}
+function createProcessRoute(){
+  const points=[[-110,0,-55],[-88,0,-48],[-51,0,-48],[25,0,-18],[48,0,6],[69,0,28]];
+  const path=new THREE.CurvePath();for(let i=0;i<points.length-1;i++)path.add(new THREE.LineCurve3(new THREE.Vector3(...points[i]),new THREE.Vector3(...points[i+1])));
+  const tube=new THREE.Mesh(new THREE.TubeGeometry(path,90,.12,5,false),new THREE.MeshBasicMaterial({color:0x5cbcb7,transparent:true,opacity:.42,depthWrite:false}));scene.add(tube);
+  for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1];const m=new THREE.Mesh(new THREE.ConeGeometry(.6,1.6,3),new THREE.MeshBasicMaterial({color:0x72d1c6,transparent:true,opacity:.65}));m.position.set((a[0]+b[0])/2,.55,(a[2]+b[2])/2);m.rotation.z=-Math.PI/2;m.rotation.y=-Math.atan2(b[2]-a[2],b[0]-a[0]);scene.add(m);}
+}
+function createZoneLabels(){
+  // 机器人枢纽已有专属标签，分区标签里删掉重复条目；智能算力中心下移错开「中枢大脑」标签
+  const defs=[['反应与流化单元','3 FLUIDIZED BEDS / 3 REACTORS',-70,63,-34],['分离与冷凝单元','2 COLUMNS / 3 CONDENSERS',40,88,-4],['智能算力中心','ON-PREMISE AI',-97,22,101],['质量分析中心','QUALITY',-61,25,88],['公用工程','UTILITIES',81,29,88],['仓储与装卸','LOGISTICS',160,27,76],['水系统与应急保障','WATER / SAFETY',189,17,2]];
+  for(const [a,b,x,y,z] of defs){const s=holoText(a,b,'#9dbebf');s.scale.set(14,3.9,1);s.position.set(x,y,z);s.material.opacity=.82;scene.add(s);NEXT.labels.push(s);}
+}
+function createRobot(type,color=0xd5a452){
+  const g=new THREE.Group();const bodyMat=new THREE.MeshStandardMaterial({color,metalness:.65,roughness:.35});const rubber=new THREE.MeshStandardMaterial({color:0x15252c,roughness:.9});
+  if(type==='amr'||type==='warehouse'){
+    g.add(bx(4.8,1.2,3.2,BM.dark,0,1.05,0));g.add(bx(4.2,.35,2.8,bodyMat,0,1.8,0));
+    if(type==='warehouse'){g.add(bx(3.2,2.2,2.4,BM.wallLight,0,3,0));for(const x of [-1.3,1.3])g.add(bx(.18,3,.18,BM.dark,x,3.4,1.1));}
+    else {g.add(bx(2.4,.5,2,BM.wallLight,0,2.25,0));g.add(cy(.35,.25,new THREE.MeshBasicMaterial({color:0x66d5c3}),0,2.65,0));}
+    for(const x of [-1.6,1.6])for(const z of [-1.6,1.6]){const w=cy(.55,.35,rubber,x,.65,z,12);w.rotation.x=Math.PI/2;g.add(w);}
+  }else if(type==='quadruped'){
+    g.add(bx(3.2,1.25,1.45,bodyMat,0,2,0));g.add(bx(.85,.8,1.1,BM.dark,1.85,2.15,0));
+    const eye=bx(.12,.22,.7,new THREE.MeshBasicMaterial({color:0x73d8cd}),2.3,2.25,0);g.add(eye);
+    for(const x of [-1.15,1.15])for(const z of [-.65,.65]){g.add(line3([x,1.8,z],[x+.35,.85,z*1.45],.16,BM.dark));g.add(line3([x+.35,.85,z*1.45],[x-.05,.18,z*1.55],.13,bodyMat));g.add(bx(.55,.2,.4,rubber,x-.05,.12,z*1.55));}
+  }else{
+    g.add(bx(2.6,.8,2.2,BM.dark,0,.65,0));g.add(cy(.85,1.4,bodyMat,0,1.8,0));
+    for(const z of [-1.15,1.15])g.add(bx(2.8,.65,.4,rubber,0,.55,z));
+    const arm=new THREE.Group();arm.position.set(0,2.4,0);arm.add(line3([0,0,0],[0,2.5,0],.24,bodyMat));arm.add(line3([0,2.5,0],[1.5,3.4,0],.2,bodyMat));arm.add(line3([1.5,3.4,0],[2.2,2.8,0],.15,BM.dark));g.add(arm);g.userData.arm=arm;
+  }
+  const beacon=cy(.16,.3,new THREE.MeshBasicMaterial({color:0x66d5c3}),0,type==='quadruped'?3:3.3,0);g.add(beacon);g.userData.type=type;g.userData.beacon=beacon;return g;
+}
+function createRobotFleet(){
+  const specs=[
+    {type:'quadruped',name:'巡检机器人 R-01',route:[[-25,35],[-75,35],[-110,25],[-75,15],[-25,35]],speed:.025,phase:0},
+    {type:'amr',name:'转运 AMR T-02',route:[[7,114],[7,65],[7,36],[105,36],[145,60],[145,95],[7,114]],speed:.018,phase:.28},
+    {type:'warehouse',name:'仓储机器人 W-03',route:[[150,97],[185,97],[185,110],[150,110],[150,97]],speed:.024,phase:.5},
+    {type:'maintenance',name:'检维修机器人 M-04',route:[[-4,114],[-4,90],[-35,60],[-35,45],[-4,90],[-4,114]],speed:.016,phase:.12},
+    {type:'special',name:'特种作业机器人 S-05',route:[[15,112],[15,70],[42,38],[75,30],[42,38],[15,70],[15,112]],speed:.014,phase:.65},
+  ];
+  for(const s of specs){const g=createRobot(s.type);scene.add(g);g.userData.facility=s.name;NEXT.pickables.push(g);
+    const pts=s.route.map(p=>new THREE.Vector3(p[0],.46,p[1]));const curve=new THREE.CatmullRomCurve3(pts,true,'catmullrom',.08);
+    const line=new THREE.Mesh(new THREE.TubeGeometry(curve,100,.065,4,true),new THREE.MeshBasicMaterial({color:s.type==='special'?0xe8b16e:0x54d6bf,transparent:true,opacity:.58,depthWrite:false}));line.visible=false;scene.add(line);
+    NEXT.robots.push({...s,g,curve,line,t:s.phase});NEXT.routes.push(line);
+  }
+  // 机器人调度数字孪生：机库上方的任务、机队、充电和作业许可状态
+  const hub=new THREE.Group();hub.position.set(7,22,92);
+  const disk=cy(7,.18,new THREE.MeshBasicMaterial({color:0x4baca5,transparent:true,opacity:.16,depthWrite:false}),0,0,0,48);hub.add(disk);
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2;const n=bx(.8,.8,.8,new THREE.MeshBasicMaterial({color:0x75d4c5}),Math.cos(a)*5,1.2,Math.sin(a)*5);hub.add(n);}
+  const label=holoText('机器人集成数字孪生调度','FLEET · TASK · PERMIT · CHARGE','#88d9cb');label.position.set(0,8,0);label.scale.set(11,3.1,1);hub.add(label);scene.add(hub);NEXT.robotHub=hub;
+}
+function setMode(mode){
+  NEXT.mode=mode;NEXT.brainLost=mode==='local';
+  if(mode==='robots'){NEXT.robots.forEach(r=>{r.t=r.phase;});moveCamera(VIEWS.robots.p,VIEWS.robots.t);document.getElementById('robotBoard').classList.add('show');}else {document.getElementById('robotBoard').classList.remove('show');if(mode==='brain')moveCamera(VIEWS.brain.p,VIEWS.brain.t);if(mode==='overview')moveCamera(VIEWS.overview.p,VIEWS.overview.t);if(mode==='local')moveCamera(VIEWS.local.p,VIEWS.local.t);}
+  document.getElementById('panelDock').classList.toggle('suppressed',mode==='robots'||mode==='brain');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+  const title=document.getElementById('modeTitle'),desc=document.getElementById('modeDesc');
+  const text={overview:['全厂运行总览','三台流化床、三台反应器、双塔与三级冷凝构成主工艺；厂房、机器人与配套设施统一建模。'],brain:['两级脑协同','设备级与厂房级小脑就地分析，跨环节任务上报中枢大脑。'],robots:['机器人集成调度','巡检、转运、特种作业、检维修与仓储机器人统一编排；路线、任务和作业许可同步呈现。'],local:['断脑自治演示','模拟大脑通信中断：小脑保留监测与报警，停止所有控制动作。']}[mode];
+  title.textContent=text[0];desc.textContent=text[1];
+  for(const f of NEXT.flows){f.tube.visible=mode==='brain'||mode==='local';f.pts.visible=mode==='brain';f.g.visible=mode!=='overview'||f.u.focus===NEXT.selected;f.status.material.color.setHex(mode==='local'?PALETTE.amber:PALETTE.green);}
+  if(NEXT.core){NEXT.core.g.visible=mode!=='local';NEXT.core.g.scale.setScalar(mode==='brain'?1.15:1);}
+  for(const s of NEXT.labels)s.visible=mode==='overview';for(const r of NEXT.robots){r.line.visible=mode==='robots';r.g.visible=true;}if(NEXT.robotHub)NEXT.robotHub.visible=mode==='robots';
+  document.getElementById('localBadge').classList.toggle('show',mode==='local');
+  updateInspector();
+  if(typeof syncModeNarrative==='function')syncModeNarrative();
+}
+function updateInspector(){
+  const box=document.getElementById('inspector');if(!NEXT.selected){box.classList.remove('show');return;}
+  const u=UNIT_DEFS.find(v=>v.focus===NEXT.selected);document.getElementById('inspTitle').textContent=NEXT.selected;
+  document.getElementById('inspBody').innerHTML=u?`<span class="tag">${u.tag}</span><p>${u.desc}</p><div class="state"><i></i>${NEXT.brainLost?'本地自治 · 仅监测与报警':'小脑在线 · 已接入脑间契约'}</div>`:`<p>该设施已纳入全厂数字孪生底座，运行数据在厂内治理并服务两级智能体。</p>`;
+  box.classList.add('show');
+}
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let downAt=null;
+function bindNextInteraction(){
+  renderer.domElement.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY]);
+  renderer.domElement.addEventListener('pointerup',e=>{if(!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5)return;pointer.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(NEXT.pickables,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.facility)o=o.parent;if(o){const f=o.userData.unit?o.userData.unit.focus:o.userData.facility;focusFacility(f);}}});
+  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+  document.getElementById('homeBtn').addEventListener('click',homeView);
+  document.getElementById('closeInspector').addEventListener('click',()=>{NEXT.selected=null;document.getElementById('inspector').classList.remove('show');});
+  document.getElementById('panelDock').classList.add('collapsed');document.getElementById('panelToggle').textContent='运行数据';
+  document.getElementById('panelToggle').addEventListener('click',()=>{const d=document.getElementById('panelDock');d.classList.toggle('collapsed');document.getElementById('panelToggle').textContent=d.classList.contains('collapsed')?'运行数据':'收起数据';});
+}
+const VIEWS={overview:{p:[238,188,280],t:[-3,24,0]},reaction:{p:[62,62,102],t:[-18,27,0]},brain:{p:[-15,87,184],t:[-74,32,57]},robots:{p:[-10,92,225],t:[30,4,40]},local:{p:[96,84,215],t:[-38,30,40]}};
+let camAnim=null;
+function moveCamera(p,t){camAnim={from:camera.position.clone(),to:new THREE.Vector3(...p),tf:controls.target.clone(),tt:new THREE.Vector3(...t),u:0,start:performance.now()};}
+function homeView(){NEXT.selected=null;document.getElementById('inspector').classList.remove('show');moveCamera(VIEWS.overview.p,VIEWS.overview.t);document.getElementById('viewTitle').textContent='全厂总览 · 生产、厂房与智能协同';}
+function focusFacility(name){NEXT.selected=name;const map={'流化床':[42,50,70], '反应器':[35,44,62], '精馏塔':[86,75,75], '冷凝器':[68,70,40], '公用工程厂房':[135,52,143], '质量分析中心':[-5,38,140], '安全与报警':[-57,43,130]};const p=map[name]||[120,85,150];moveCamera(p,[name==='流化床'?-30:name==='反应器'?-4:20,24,0]);document.getElementById('viewTitle').textContent=name+' · 单元巡检';setMode('brain');updateInspector();}
+function updateNext(dt,t){
+  NEXT.time=t;
+  if(NEXT.core){NEXT.core.wire.rotation.y+=dt*.16;NEXT.core.orb.rotation.y-=dt*.1;NEXT.core.orbit.rotation.z+=dt*.16;NEXT.core.orbit2.rotation.z-=dt*.11;NEXT.core.g.position.y=42+Math.sin(t*.55)*.35;}
+  for(const f of NEXT.flows){f.cage.rotation.y+=dt*.22;f.ring.rotation.z+=dt*.18;f.label.visible=(NEXT.mode==='brain'||NEXT.selected===f.u.focus)&&NEXT.mode!=='local';if(f.labelLocal)f.labelLocal.visible=NEXT.mode==='local';
+    if(f.pts.visible){const a=f.pts.geometry.attributes.position.array;for(let i=0;i<12;i++){const u=(t*.09+i/12+f.phase*.05)%1;const q=f.curve.getPoint(u);a[i*3]=q.x;a[i*3+1]=q.y;a[i*3+2]=q.z;}f.pts.geometry.attributes.position.needsUpdate=true;}
+  }
+  for(const r of NEXT.robots){if(NEXT.mode!=='local')r.t=(r.t+dt*r.speed)%1;const p=r.curve.getPointAt(r.t),q=r.curve.getPointAt((r.t+.002)%1);r.g.position.copy(p);r.g.position.y=.35;r.g.lookAt(q.x,.35,q.z);r.g.rotateY(Math.PI/2);if(r.g.userData.arm)r.g.userData.arm.rotation.y=Math.sin(t*.7+r.phase)*.25;r.g.userData.beacon.material.color.setHex(NEXT.mode==='local'?0xe7ad61:0x66d5c3);if(r.arrows&&NEXT.mode==='robots'){for(let i=0;i<6;i++){const a=r.arrows[i],u=(r.t*4+i/6)%1;const p2=r.curve.getPointAt(u,ART._v2),q2=r.curve.getPointAt((u+.005)%1,ART._v3);a.position.copy(p2);a.position.y=.8;ART._v1.subVectors(q2,p2);if(ART._v1.lengthSq()>1e-6){ART._v1.normalize();a.quaternion.setFromUnitVectors(ART._up,ART._v1);}}}}
+  if(NEXT.robotHub)NEXT.robotHub.rotation.y+=dt*.08;
+  if(camAnim){camAnim.u=Math.min(1,(performance.now()-camAnim.start)/1500);const e=camAnim.u*camAnim.u*(3-2*camAnim.u);camera.position.lerpVectors(camAnim.from,camAnim.to,e);controls.target.lerpVectors(camAnim.tf,camAnim.tt,e);if(camAnim.u===1)camAnim=null;}artLightingUpdate(dt,t);artModesUpdate(dt,t);artEnvUpdate(dt,t);
+}
+function createNextUI(){
+  document.getElementById('brand').querySelector('h1').textContent='澄川化工 · 数智生产基地';
+  document.getElementById('brand').querySelector('.sub').innerHTML='<span class="dot-live"></span>PLANT INTELLIGENCE · 数据不出厂';
+  document.getElementById('viewTitle').textContent='全厂总览 · 生产、厂房与智能协同';
+  const bar=document.createElement('div');bar.id='modeBar';bar.innerHTML='<button data-mode="overview" class="active">全厂总览</button><button data-mode="brain">两级脑协同</button><button data-mode="robots">机器人调度</button><button data-mode="local">断脑自治</button><button id="homeBtn" title="回到总览">⌂</button>';document.body.appendChild(bar);
+  const intro=document.createElement('div');intro.id='story';intro.innerHTML='<div class="eyebrow">OPERATIONS INTELLIGENCE</div><h2 id="modeTitle">全厂运行总览</h2><p id="modeDesc">设备、厂房与配套设施统一建模；点击装置可进入单元巡检。</p>';document.body.appendChild(intro);
+  const insp=document.createElement('aside');insp.id='inspector';insp.innerHTML='<button id="closeInspector">×</button><div class="eyebrow">UNIT INSPECTION</div><h3 id="inspTitle"></h3><div id="inspBody"></div>';document.body.appendChild(insp);
+  const rb=document.createElement('div');rb.id='robotBoard';rb.innerHTML='<div class="rbSummary"><b>05</b><span>作业机器人</span><b>03</b><span>跨区域任务</span><b>02</b><span>授权作业票</span></div>'+ '<div class="rbHead"><span>机器人集成数字孪生调度</span><b>5 / 5 在线</b></div><div class="rbGrid"><div><i class="cyan"></i><b>R-01</b><span>四足巡检</span><em>反应单元 · 巡检中</em></div><div><i></i><b>T-02</b><span>厂内转运</span><em>备件配送 · 途中</em></div><div><i></i><b>W-03</b><span>仓储管理</span><em>成品库 · 盘点中</em></div><div><i class="amber"></i><b>M-04</b><span>检维修</span><em>工单已授权 · 前往机位</em></div><div><i class="amber"></i><b>S-05</b><span>特种作业</span><em>电子围栏 · 准入有效</em></div></div><div class="rbFoot"><span>调度平台</span><b>任务编排 / 交通管制 / 充电管理 / 作业许可</b><em>独立急停 · 断链停车 · 人工接管</em></div>';document.body.appendChild(rb);
+  const badge=document.createElement('div');badge.id='localBadge';badge.textContent='LOCAL AUTONOMY · 只监测 / 只报警 / 不动作';document.body.appendChild(badge);
+  const st=document.createElement('style');st.textContent=`
+   #modeBar{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;display:flex;gap:3px;padding:4px;background:rgba(9,25,34,.85);border:1px solid rgba(142,190,194,.25);border-radius:8px;z-index:12;backdrop-filter:blur(16px)}
+   #modeBar button{pointer-events:auto;border:0;background:transparent;color:#8ca8b0;font:500 12px 'Microsoft YaHei';padding:9px 17px;border-radius:5px;cursor:pointer;white-space:nowrap}
+   #modeBar button.active{background:#dce8e4;color:#17363c;box-shadow:0 2px 10px #0003}#homeBtn{border-left:1px solid #6b8b9144!important;font-size:18px!important;padding:5px 13px!important}
+   #story{position:fixed;left:26px;top:118px;width:285px;color:#e6efec;z-index:6;text-shadow:0 2px 8px #10252b;background:rgba(12,30,38,.84);backdrop-filter:blur(12px);padding:13px 16px;border-left:2px solid #d8b879;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(142,190,194,.28)}
+   #story .eyebrow,#inspector .eyebrow{font:500 10px Bahnschrift;letter-spacing:2.4px;color:#ecd29a;margin-bottom:8px}
+   #story h2{font-size:23px;font-weight:500;letter-spacing:1px;margin:0 0 8px}#story p{font-size:12px;line-height:1.8;color:#d4e2e0;margin:0;max-width:270px}
+   #inspector{position:fixed;left:26px;top:250px;width:275px;padding:18px 20px;background:rgba(12,30,38,.91);border:1px solid #78aaa64d;border-radius:8px;z-index:10;color:#e2efec;backdrop-filter:blur(16px);opacity:0;transform:translateX(-15px);pointer-events:none;transition:.25s}
+   #inspector.show{opacity:1;transform:none;pointer-events:auto}#inspector h3{font-size:18px;margin:0 0 12px}#inspector p{font-size:12px;line-height:1.8;color:#adc5c5}.tag{font:10px Bahnschrift;color:#d5b675;letter-spacing:1px}.state{font-size:11px;border-top:1px solid #ffffff1c;padding-top:12px;margin-top:12px}.state i{display:inline-block;width:6px;height:6px;background:#6cd5a1;border-radius:50%;margin-right:7px}
+   #closeInspector{position:absolute;right:8px;top:5px;border:0;background:none;color:#9db2b5;font-size:22px;cursor:pointer}
+   #localBadge{display:none;position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:13;background:#e3b76c;color:#25343a;font:600 13px Bahnschrift,'Microsoft YaHei';letter-spacing:1.5px;padding:10px 18px;border-radius:3px;box-shadow:0 2px 14px rgba(0,0,0,.35)}#localBadge.show{display:block}
+   #degradeFx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at 50% 44%,rgba(30,16,6,0) 44%,rgba(26,13,5,.38) 100%)}
+   #degradeFx:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(6,3,1,.09) 0,rgba(6,3,1,.09) 1px,transparent 1px,transparent 4px)}
+   #degradeFx.show{opacity:1}
+   @media(min-width:861px){#degradeFx.show{backdrop-filter:saturate(.62) contrast(1.04)}}
+   #caption{display:none}#agentbar{bottom:84px;width:360px}#legend{display:none}#panelDock{opacity:.94}.collapsed,.suppressed{display:none!important}
+   #robotBoard{display:none;position:fixed;left:26px;top:240px;width:300px;padding:16px;background:rgba(10,27,35,.94);border:1px solid #74aaa14d;border-radius:8px;z-index:9;color:#dceae6;backdrop-filter:blur(16px)}#robotBoard.show{display:block}.rbSummary{display:grid;grid-template-columns:repeat(6,auto);gap:5px;align-items:baseline;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #ffffff18}.rbSummary b{font:600 22px Bahnschrift;color:#d6bc7d}.rbSummary span{font-size:9px;color:#87a3a7;margin-right:7px}.rbHead{display:flex;justify-content:space-between;font-size:13px;margin-bottom:14px}.rbHead b{color:#7bd6b0;font-size:11px}.rbGrid>div{display:grid;grid-template-columns:14px 48px 72px 1fr;align-items:center;padding:9px 0;border-top:1px solid #ffffff10;font-size:11px}.rbGrid i{width:6px;height:6px;border-radius:50%;background:#6bd5a1}.rbGrid i.amber{background:#e3b66f}.rbGrid span{color:#aac0c1}.rbGrid em{font-style:normal;color:#718e95;font-size:10px}.rbFoot{margin-top:12px;padding-top:12px;border-top:1px solid #ffffff20;font-size:10px;line-height:2}.rbFoot span,.rbFoot em{display:block;color:#76979c}.rbFoot b{display:block;font-weight:400;color:#b7ceca}
+   @media(max-width:1100px){#robotBoard{width:280px;top:210px}}
+   @media(max-width:860px){#robotBoard{left:12px;top:180px;width:250px;max-height:45vh;overflow:auto}#story{left:14px;top:92px;width:220px;padding:9px 12px}#story h2{font-size:16px;margin-bottom:0}#story p{display:none}#story .eyebrow{font-size:7px;margin-bottom:5px}#inspector{left:14px;top:180px;width:220px}#modeBar{bottom:18px}#modeBar button{padding:8px 9px;font-size:9px}#homeBtn{padding:5px 9px!important}#caption{bottom:72px}#localBadge{top:auto;bottom:68px;font-size:8px;width:max-content;padding:6px 9px}#panelToggle{top:88px;font-size:9px}}
+  `;document.head.appendChild(st);
+}
+
+/* ========== 美术迭代：方向晨光、工业化细节与模式叙事 ========== */
+const ART={haze:[],breaks:[],robotFx:[],modeLabel:null,breakRings:[],arrows:null};
+function createMorningArt(){
+  // 降低无方向顶光，主光低角度产生可读的长影；保留冷色天光填充
+  scene.traverse(o=>{if(o.isDirectionalLight){if(o.intensity>3)o.intensity=3.1;else if(o.intensity<.6)o.intensity*=.55;}});
+  const sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);
+  if(sun){sun.position.set(-430,155,280);sun.color.setHex(0xffd39b);sun.intensity=3.6;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.35;sun.shadow.bias=-.00045;}
+  renderer.toneMappingExposure=1.14;
+  // 地面从纯黑虚空过渡为薄雾工业园区，不设突兀硬边
+  const ground=scene.children.find(o=>o.isMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===6000);
+  if(ground){ground.material.color.setHex(0x53625d);ground.material.roughness=1;}
+  const hazeTex=(()=>{const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d'),q=g.createLinearGradient(0,0,0,128);q.addColorStop(0,'rgba(158,177,174,0)');q.addColorStop(.45,'rgba(158,177,174,.12)');q.addColorStop(1,'rgba(158,177,174,0)');g.fillStyle=q;g.fillRect(0,0,512,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+  for(let i=0;i<4;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:hazeTex,transparent:true,opacity:.35,depthWrite:false,fog:false}));sp.position.set((i-1.5)*300,22,-260-i*45);sp.scale.set(600,95,1);scene.add(sp);ART.haze.push(sp);}
+  // 场地分区与道路工程细节
+  const lineMat=new THREE.MeshBasicMaterial({color:0xc7c3a4,transparent:true,opacity:.55});
+  for(let x=-225;x<225;x+=12){scene.add(bx(7,.03,.16,lineMat,x,.36,29.6));scene.add(bx(7,.03,.16,lineMat,x,.36,42.4));}
+  for(let z=-92;z<110;z+=16){scene.add(bx(.16,.03,7,lineMat,136.8,.36,z));scene.add(bx(.16,.03,7,lineMat,147.2,.36,z));}
+  // 排水沟、检修通道与装卸泊位，让空地有功能含义
+  for(const z of [-52,47]){scene.add(bx(450,.08,.4,BM.dark,0,.34,z));for(let x=-220;x<220;x+=4)scene.add(bx(.12,.09,.5,BM.wallLight,x,.39,z));}
+  for(let i=0;i<8;i++){const x=117+i*13;scene.add(bx(.14,.03,18,lineMat,x,.36,56));scene.add(bx(10,.03,.18,lineMat,x+5,.36,47));}
+  // 厂房周边的备件托盘、管架材料和维护围栏
+  for(const [x,z] of [[-175,-42],[-172,-48],[119,20],[124,25],[57,61]]){
+    scene.add(bx(8,.7,4,BM.dark,x,.7,z));for(let i=0;i<4;i++){const pipe=cy(.45,7,BM.wallLight,x-3+i*2,1.8,z,10);pipe.rotation.z=Math.PI/2;scene.add(pipe);}
+  }
+}
+function industrializeReactors(){
+  // 三台反应器差异化细节：z=-7 一台保留局部圆形视镜，每台正面挂设备铭牌
+  const rs=[];scene.traverse(o=>{if(o.isGroup&&o.position.x===-51&&[-39,-7,25].includes(o.position.z))rs.push(o);});
+  rs.forEach((g,idx)=>{
+    const lb=roofSign('R-20'+(idx+1),5,'#2c464f');lb.position.set(3.3,6.9,3.5);lb.rotation.y=.76;g.add(lb);
+    if(idx===0){
+      // 局部视镜：一圈螺栓法兰 + 内见一条液面线，作为局部剖视示意（不再通长）
+      const flg=new THREE.MeshStandardMaterial({color:0x8a919b,metalness:.9,roughness:.4});
+      const pg=new THREE.Group();pg.position.set(3.9,10.5,2.96);pg.rotation.y=.92;g.add(pg);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(1.18,.12,8,28),flg);ring.position.z=.06;pg.add(ring);
+      const gl=new THREE.Mesh(new THREE.CircleGeometry(1.05,28),new THREE.MeshStandardMaterial({color:0x35505a,metalness:.2,roughness:.15,transparent:true,opacity:.7}));gl.position.z=.04;pg.add(gl);
+      const lv=new THREE.Mesh(new THREE.CircleGeometry(1.05,28,Math.PI,Math.PI),new THREE.MeshStandardMaterial({color:0xb9c65a,emissive:0x8a9426,emissiveIntensity:.55,transparent:true,opacity:.92,side:DS}));lv.position.z=.08;pg.add(lv);
+      const d=new THREE.Object3D();const bt=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.09,.34,6),flg,8);
+      for(let k=0;k<8;k++){const a=k/8*Math.PI*2;d.position.set(Math.cos(a)*1.48,Math.sin(a)*1.48,.16);d.rotation.set(Math.PI/2,0,0);d.updateMatrix();bt.setMatrixAt(k,d.matrix);}
+      pg.add(bt);
+    }
+  });
+}function createModeNarrative(){
+  // 中枢明确落在智能算力中心上方：增加底座到核心的垂直数据束与双重承接环
+  if(NEXT.hub){
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.5,2.2,23,16,1,true),new THREE.MeshBasicMaterial({color:0x62c9c1,transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));beam.position.set(0,12,0);NEXT.hub.add(beam);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(10.4,11.1,64),new THREE.MeshBasicMaterial({color:0xe0b267,transparent:true,opacity:.4,side:DS,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.5;NEXT.hub.add(ring);
+  }
+  // 大脑信标造型减少毛线团感：清晰的双层球壳 + 轴向环，核心降低线框密度
+  if(NEXT.core){NEXT.core.wire.material.opacity=.23;NEXT.core.orb.material.opacity=.82;NEXT.core.orb.material.emissiveIntensity=.8;}
+  for(const f of NEXT.flows){
+    const baseRing=new THREE.Mesh(new THREE.RingGeometry(2.1,2.6,32),new THREE.MeshBasicMaterial({color:f.u.color,transparent:true,opacity:.35,side:DS,depthWrite:false}));baseRing.rotation.x=-Math.PI/2;baseRing.position.set(f.u.x,.7,f.u.z);scene.add(baseRing);f.baseRing=baseRing;
+    const br=new THREE.Group();const p=f.curve.getPoint(.52);br.position.copy(p);const m=new THREE.MeshBasicMaterial({color:0xe58b6b,transparent:true,opacity:.95,depthWrite:false});br.add(bx(4,.24,.24,m,0,0,0));const b2=bx(4,.24,.24,m,0,0,0);b2.rotation.z=Math.PI/2;br.add(b2);br.visible=false;scene.add(br);ART.breaks.push(br);
+    // 断脑：节点下方的琥珀竖向光柱（挂在小脑组上，随节点显隐）
+    const beam=cy(1.8,16,new THREE.MeshBasicMaterial({color:0xe7a45e,transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false}),0,8-f.u.y,0,12);beam.visible=false;f.g.add(beam);f.beam=beam;
+  }
+  // 断点放大 1.8 倍，断点处加一圈由小到大淡出的扩散环
+  for(const b of ART.breaks){b.scale.setScalar(1.8);const rg=new THREE.Mesh(new THREE.RingGeometry(1.6,1.95,28),new THREE.MeshBasicMaterial({color:0xd88f5c,transparent:true,opacity:0,side:DS,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.copy(b.position);rg.visible=false;scene.add(rg);ART.breakRings.push(rg);}
+  // 机器人模式：让机器人成为主角——类型色光环/光柱、标签引线、加粗动线与流动箭头
+  ART.arrows=new THREE.Group();scene.add(ART.arrows);
+  const rtype={quadruped:0x5cd6bd,amr:0x62b7ee,warehouse:0x8fd0a0,maintenance:0xe7c46a,special:0xe8975a};
+  // 光柱贴图：自下而上渐隐的白色渐变，加性混合后按类型色着色，远机位也能一眼定位机器人
+  const pc=document.createElement('canvas');pc.width=8;pc.height=64;const pg2=pc.getContext('2d'),pgd=pg2.createLinearGradient(0,64,0,0);
+  pgd.addColorStop(0,'rgba(255,255,255,.95)');pgd.addColorStop(.55,'rgba(255,255,255,.35)');pgd.addColorStop(1,'rgba(255,255,255,0)');pg2.fillStyle=pgd;pg2.fillRect(0,0,8,64);
+  const ptex=new THREE.CanvasTexture(pc);ptex.colorSpace=THREE.SRGBColorSpace;const pgeo=new THREE.CylinderGeometry(.55,1.15,26,12,1,true);
+  for(const r of NEXT.robots){r.line.geometry.dispose();r.line.geometry=new THREE.TubeGeometry(r.curve,100,.14,5,true);r.line.material.opacity=.7;}
+  NEXT.robots.forEach((r,i)=>{
+    const tc=rtype[r.type]||0x5cd6bd;
+    const ring=new THREE.Mesh(new THREE.RingGeometry(4.1,4.6,36),new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.7,side:DS,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.12;r.g.add(ring);
+    const lb=holoText(r.name,r.type.toUpperCase()+' · ACTIVE',r.type==='special'?'#e8b677':'#7ee0c5');lb.scale.set(11,3.1,1);lb.position.set(0,9,0);r.g.add(lb);r.g.userData.ring=ring;r.g.userData.label=lb;
+    const lead=line3([0,3.6,0],[0,7.4,0],.05,new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));r.g.add(lead);r.g.userData.lead=lead;
+    const pillar=new THREE.Mesh(pgeo,new THREE.MeshBasicMaterial({map:ptex,color:tc,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));pillar.position.y=13;r.g.add(pillar);r.g.userData.pillar=pillar;pillar.visible=false;
+    ring.visible=lb.visible=lead.visible=false;
+    const end=r.curve.getPointAt(.72);const target=new THREE.Mesh(new THREE.RingGeometry(2.3,2.8,32),new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.5,side:DS,depthWrite:false}));target.rotation.x=-Math.PI/2;target.position.copy(end);target.position.y=.6;target.visible=false;scene.add(target);ART.robotFx.push(target);
+    // 目标环细竖光标 + 沿路径移动的方向箭头（箭头统一放进一个组，控制顶层对象数）
+    const cur=cy(.05,5,new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}),0,2.5,0,6);target.add(cur);
+    r.arrows=[];for(let k=0;k<6;k++){const cone=new THREE.Mesh(new THREE.ConeGeometry(.38,1.05,4),new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.9,depthWrite:false}));cone.visible=false;ART.arrows.add(cone);r.arrows.push(cone);}
+  });
+  const modeLabel=holoText('LOCAL AUTONOMY','中枢通信中断 · 端侧维持监测与报警','#f0a35e',520,{stroke:4,bg:'rgba(46,18,8,.94)'});modeLabel.position.set(-118,61,82);modeLabel.scale.set(30,8.4,1);modeLabel.visible=false;scene.add(modeLabel);ART.modeLabel=modeLabel;
+  // 中枢离线标记：暗色线框球 + 红橙双环 + 向下渐隐红光束
+  const off=new THREE.Group();off.position.set(-118,42,82);
+  const shell=new THREE.Mesh(new THREE.IcosahedronGeometry(5.4,1),new THREE.MeshBasicMaterial({color:0x9c4a38,wireframe:true,transparent:true,opacity:.5,depthWrite:false}));off.add(shell);
+  const r1=new THREE.Mesh(new THREE.TorusGeometry(8,.14,6,64),new THREE.MeshBasicMaterial({color:0xd4694f,transparent:true,opacity:.7,depthWrite:false}));r1.rotation.x=1.2;off.add(r1);
+  const r2=new THREE.Mesh(new THREE.TorusGeometry(10.4,.1,6,64),new THREE.MeshBasicMaterial({color:0xe0a35c,transparent:true,opacity:.55,depthWrite:false}));r2.rotation.set(.5,-.8,0);off.add(r2);
+  const beamC=document.createElement('canvas');beamC.width=16;beamC.height=128;const bg2=beamC.getContext('2d');const gr=bg2.createLinearGradient(0,0,0,128);gr.addColorStop(0,'rgba(215,70,40,.85)');gr.addColorStop(1,'rgba(215,70,40,0)');bg2.fillStyle=gr;bg2.fillRect(0,0,16,128);
+  const beamT=new THREE.CanvasTexture(beamC);beamT.colorSpace=THREE.SRGBColorSpace;
+  const dbeam=new THREE.Mesh(new THREE.CylinderGeometry(1.8,4.2,26,16,1,true),new THREE.MeshBasicMaterial({map:beamT,transparent:true,opacity:.9,depthWrite:false,side:DS}));dbeam.position.y=-13;off.add(dbeam);
+  off.scale.setScalar(1.25);off.visible=false;scene.add(off);ART.offline=off;ART.offShell=shell;ART.offR1=r1;ART.offR2=r2;
+  // 中控楼顶红色警示灯（local 模式 1Hz 闪烁）
+  const alarm=new THREE.Group();alarm.position.set(-118,0,82);alarm.add(cy(.1,2.2,BM.dark,0,18.1,0,8));const lamp=cy(.42,.55,new THREE.MeshBasicMaterial({color:0xe14b38,transparent:true,opacity:.95}),0,19.6,0,12);alarm.add(lamp);alarm.visible=false;scene.add(alarm);ART.alarm=alarm;ART.alarmLamp=lamp;
+}
+function syncModeNarrative(){
+  const local=NEXT.mode==='local',brain=NEXT.mode==='brain',robots=NEXT.mode==='robots';
+  for(const b of ART.breaks)b.visible=local;
+  for(const rg of ART.breakRings)rg.visible=local;
+  if(ART.modeLabel)ART.modeLabel.visible=local;
+  if(ART.offline)ART.offline.visible=local;
+  if(ART.alarm)ART.alarm.visible=local;
+  if(ART.fx)ART.fx.classList.toggle('show',local);
+  for(const f of NEXT.flows){
+    f.tube.visible=brain||local;f.pts.visible=brain;
+    f.tube.material.color.setHex(local?0xb8503c:f.u.color);f.tube.material.opacity=local?.2:.34;
+    if(f.baseRing){f.baseRing.visible=brain||local;f.baseRing.material.color.setHex(local?0xe5b66f:f.u.color);}
+    if(f.beam)f.beam.visible=local;
+    if(f.labelLocal)f.labelLocal.visible=local;
+    f.label.visible=!local&&(brain||NEXT.selected===f.u.focus);
+    if(local){f.cage.material.color.setHex(0xe6b573);f.core.material.color.setHex(0xe6b573);}
+    else{f.cage.material.color.setHex(f.u.color);f.core.material.color.setHex(f.u.color);}
+    f.cage.material.opacity=robots?.35:.8;
+  }
+  if(NEXT.core){NEXT.core.g.visible=!local;if(NEXT.hub)NEXT.hub.visible=!local;}
+  NEXT.robots.forEach(r=>{r.g.userData.ring.visible=robots;r.g.userData.label.visible=robots;if(r.g.userData.lead)r.g.userData.lead.visible=robots;if(r.g.userData.pillar)r.g.userData.pillar.visible=robots;r.line.visible=robots;if(r.arrows)for(const a of r.arrows)a.visible=robots;});
+  for(const t of ART.robotFx)t.visible=robots;
+  for(const s of NEXT.labels)s.visible=NEXT.mode==='overview';
+  const agentTitle=document.querySelector('#agentbar .t span'),agentState=document.querySelector('#agentbar .t em');
+  if(agentTitle)agentTitle.textContent=local?'端侧小脑 · 本地自治':'两级脑 · 全端侧';
+  if(agentState){agentState.textContent=local?'DEGRADED':'ONLINE';agentState.style.color=local?'#e5b56e':'#46e88a';}
+  // KPI 与叙事一致：中枢离线时体现端侧自治，切回其他模式还原原始文案
+  if(ART.kpiAgent){if(local)ART.kpiAgent.innerHTML='<div class="k">智能体在线</div><div class="v" style="color:#e6b26a;text-shadow:0 0 14px rgba(255,170,60,.35)">7<small style="color:#c9965e">/7 · 端侧</small></div>';else ART.kpiAgent.innerHTML=ART.kpiAgentHTML;}
+  if(ART.kpiWarn){if(local)ART.kpiWarn.innerHTML='<div class="k">预测告警</div><div class="v">6<small>项</small></div>';else ART.kpiWarn.innerHTML=ART.kpiWarnHTML;}
+}
+
+/* ---------- 美术钩子：各补丁只替换属于自己的桩函数，不改动他人区域 ---------- */
+function artLighting(){
+  // 最终光照以本函数为准：createMorningArt 已把主光/曝光改过一轮，这里显式重设清晨数值
+  const sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow);
+  if(sun){
+    sun.position.set(-520,165,-170);sun.color.setHex(0xffc48c);sun.intensity=4.6;
+    sun.shadow.mapSize.set(PORTRAIT?2048:4096,PORTRAIT?2048:4096);
+    if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+    const sc=sun.shadow.camera;sc.left=-270;sc.right=270;sc.top=270;sc.bottom=-270;sc.near=10;sc.far=1500;
+    sc.updateProjectionMatrix();
+    sun.shadow.bias=-0.0003;sun.shadow.normalBias=.2;
+  }
+  const hemi=scene.children.find(o=>o.isHemisphereLight);
+  if(hemi){hemi.color.setHex(0xc4d3e2);hemi.groundColor.setHex(0x4f5a4c);hemi.intensity=1.15;}
+  const dirs=scene.children.filter(o=>o.isDirectionalLight);
+  if(dirs[1]){dirs[1].color.setHex(0x9cb8d8);dirs[1].position.set(300,180,320);dirs[1].intensity=.42;}  // 冷色 fill 在镜头侧
+  for(let i=2;i<dirs.length;i++)dirs[i].intensity=Math.min(dirs[i].intensity,.2);                      // rim/top 压低
+  scene.traverse(o=>{
+    if(o.isPointLight)o.intensity*=.12;   // 黄昏遗留点光全部压成微弱点缀
+    const m=o.material;if(!m||Array.isArray(m))return;
+    if((m.isMeshStandardMaterial||m.isMeshPhysicalMaterial)&&!m.userData.artLit){
+      m.userData.artLit=true;   // 一次性标记，防重复施加
+      if(m.envMapIntensity)m.envMapIntensity*=.5;
+      if(m.emissive&&(m.emissive.r>0||m.emissive.g>0||m.emissive.b>0))m.emissiveIntensity*=.35;
+    }
+  });
+  // 大地/过渡带改暖橄榄灰：厂区外也"落"在晨光里，不再是大片黑虚空
+  const ground=scene.children.find(o=>o.isMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===6000);
+  if(ground){ground.material.color.setHex(0x4f6254);ground.material.roughness=1;}
+  const apron=scene.children.find(o=>o.isMesh&&o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===670);
+  if(apron)apron.material.color.setHex(0x46504a);
+  // 薄雾 Sprite 转暖灰，与雾色统一
+  for(const sp of ART.haze){sp.material.color.setHex(0xd2c9b6);sp.material.opacity=.12;}
+  renderer.toneMappingExposure=1.02;
+}
+function artLightingUpdate(dt,t){/* 清晨光照为静态设定，无需逐帧更新 */}
+function artModes(){
+  // 降级滤镜覆盖层（扫描线+琥珀暗角，桌面端再叠降饱和）挂到画布之上、UI 之下
+  ART._v1=new THREE.Vector3();ART._v2=new THREE.Vector3();ART._v3=new THREE.Vector3();ART._up=new THREE.Vector3(0,1,0);
+  const fx=document.createElement('div');fx.id='degradeFx';document.body.appendChild(fx);ART.fx=fx;
+  // KPI 原始字符串快照，供模式切换后还原
+  ART.kpiAgent=document.querySelectorAll('#kpis .kpi')[2];ART.kpiWarn=document.querySelector('#kpis .kpi.warn');
+  if(ART.kpiAgent)ART.kpiAgentHTML=ART.kpiAgent.innerHTML;
+  if(ART.kpiWarn)ART.kpiWarnHTML=ART.kpiWarn.innerHTML;
+  // 机器人标签的遮挡检测：只对实体建筑（StandardMaterial）做射线，每帧轮询一台，避免标签浮在遮挡物上
+  ART.occluders=[];scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial)ART.occluders.push(o);});
+  ART.ray=new THREE.Raycaster();ART.robOcc=0;
+}
+function artModesUpdate(dt,t){
+  const local=NEXT.mode==='local',robots=NEXT.mode==='robots';
+  // 标签按相机距离淡出：远处雾中不再出现无主漂浮字；分区标签贴近时直接隐藏
+  for(const s of NEXT.labels){if(!s.visible)continue;ART._v1.copy(s.position);const d=camera.position.distanceTo(ART._v1);s.material.opacity=d<90?0:.82*Math.min(Math.max((620-d)/220,0),1);}
+  for(const f of NEXT.flows){const L=local?f.labelLocal:f.label;if(L&&L.visible){ART._v1.copy(f.g.position);ART._v1.y+=5.5;const d=camera.position.distanceTo(ART._v1);L.material.opacity=Math.min(Math.max((620-d)/220,0),1);}}
+  if(local){
+    // 断点脉动 + 扩散环（1.4s 一圈）+ 琥珀光柱呼吸 + 楼顶警示灯 1Hz 闪烁 + 离线双环慢转
+    const pulse=.5+.5*Math.sin(t*4.49);const k=(t%1.4)/1.4;
+    for(const b of ART.breaks)if(b.children.length)b.children[0].material.opacity=.5+.45*pulse;
+    for(const rg of ART.breakRings){rg.scale.setScalar(1+k*2.6);rg.material.opacity=(1-k)*.5;}
+    for(const f of NEXT.flows){if(f.baseRing&&f.baseRing.visible)f.baseRing.scale.setScalar(.9+.28*Math.sin(t*3+f.phase));if(f.beam&&f.beam.visible)f.beam.material.opacity=.2+.1*pulse;}
+    if(ART.offline){ART.offShell.rotation.y+=dt*.3;ART.offR1.rotation.z+=dt*.5;ART.offR2.rotation.z-=dt*.35;}
+    if(ART.alarmLamp)ART.alarmLamp.material.color.setHex((t%1)<.55?0xe14b38:0x58241c);
+  }else{
+    for(const f of NEXT.flows)if(f.baseRing)f.baseRing.scale.setScalar(1);
+  }
+  if(robots){
+    // 机器人被建筑挡住时收起其标签（每帧轮询一台，遮挡检测足够快且无感）
+    if(ART.occluders&&ART.occluders.length){ART.robOcc=(ART.robOcc+1)%NEXT.robots.length;const rr=NEXT.robots[ART.robOcc];if(rr&&rr.g.userData.label){ART._v2.copy(rr.g.position);ART._v2.y+=2.2;ART._v1.subVectors(ART._v2,camera.position);const dist=ART._v1.length();ART.ray.set(camera.position,ART._v1.normalize());ART.ray.far=Math.max(dist-4,.1);rr.g.userData.label.visible=ART.ray.intersectObjects(ART.occluders,false).length===0;}}
+    for(const r of NEXT.robots){if(!r.arrows)continue;for(let i=0;i<6;i++){const a=r.arrows[i],u=(r.t*4+i/6)%1;const p2=r.curve.getPointAt(u,ART._v2),q2=r.curve.getPointAt((u+.005)%1,ART._v3);a.position.copy(p2);a.position.y=.8;ART._v1.subVectors(q2,p2);if(ART._v1.lengthSq()>1e-6){ART._v1.normalize();a.quaternion.setFromUnitVectors(ART._up,ART._v1);}}}
+    for(let i=0;i<ART.robotFx.length;i++){const tg=ART.robotFx[i];if(tg.visible)tg.material.opacity=.4+.25*Math.sin(t*2.4+i*1.3);}
+  }
+}
+function artReactors(){
+  // 流化床工业化：z=-7 一台保留剖视与颗粒动画，另两台完整包覆；三台补风室/鼓风机与去反应器的转移管线
+  const covMat=new THREE.MeshStandardMaterial({color:0xc9ccd0,metalness:.75,roughness:.38});
+  const covGeo=new THREE.LatheGeometry([[0,.7],[1.42,.7],[1.42,1.7],[5.42,9],[5.42,27],[4.82,29.6],[0,30.7]].map(p=>new THREE.Vector2(p[0],p[1])),40);
+  const beds=[];scene.traverse(o=>{if(o.isGroup&&o.position.x===-88&&[-39,-7,25].includes(o.position.z))beds.push(o);});
+  beds.forEach(b=>{
+    // 底部风室（裙座外包鼓风箱）+ 进风管 + 进气箱/鼓风机
+    b.add(cy(4.55,1.7,BM.dark,0,.95,0,36));
+    b.add(makePipe([[3.1,1.1,3.2],[4.6,1.1,4.4]],.5,MAT.orange,1));
+    b.add(bx(2.2,2,2.2,BM.dark,4.9,1.1,4.9));
+    b.add(cy(.4,.7,BM.amber,4.9,2.4,4.9,10));
+    if(Math.abs(b.position.z+7)>.01){ // 非中间台：隐藏催化剂颗粒与剖视发光，套完整包覆壳
+      b.traverse(o=>{if(o.isPoints)o.visible=false;if(o.isMesh&&o.material.isMeshBasicMaterial&&o.material.transparent&&o.material.opacity<.15)o.visible=false;});
+      b.add(new THREE.Mesh(covGeo,covMat));
+    }
+  });
+  // 流化床 → 同排反应器 顶部转移管线（工艺连接看得见）
+  for(const z of [-39,-7,25])scene.add(makePipe([[-88,29.9,z],[-88,32.8,z],[-54.5,32.8,z],[-54.9,23,z]],.5,MAT.teal,1));
+}
+function artEnv(){
+  // 环境细节：冷却塔汽羽 / 锅炉烟囱淡烟（Sprite 池，artEnvUpdate 推进，不在帧内建对象）
+  const E=scene.userData.env||(scene.userData.env={});
+  E.plumes=E.plumes||[];E.clarifiers=E.clarifiers||[];E.vehicles=E.vehicles||[];
+  const cnv=document.createElement('canvas');cnv.width=cnv.height=128;
+  const c2=cnv.getContext('2d'),grd=c2.createRadialGradient(64,64,4,64,64,64);
+  grd.addColorStop(0,'rgba(244,239,230,.6)');grd.addColorStop(.45,'rgba(244,239,230,.22)');grd.addColorStop(1,'rgba(244,239,230,0)');
+  c2.fillStyle=grd;c2.fillRect(0,0,128,128);
+  const tex=new THREE.CanvasTexture(cnv);tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;
+  const holder=new THREE.Group();scene.add(holder);
+  const rnd=seededRandom(733);
+  const addPlume=(x,y,z,n,T,s0,s1,op,ry,dx,tint)=>{
+    for(let i=0;i<n;i++){
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0,depthWrite:false,color:tint}));
+      holder.add(sp);
+      E.plumes.push({sp,x:x+rnd()*4-2,y:y+rnd()*2,z:z+rnd()*4-2,T:T*(.85+rnd()*.3),s0,s1,op,ry:ry*(.8+rnd()*.4),dx:dx*(.8+rnd()*.4),ph:rnd()});
+    }
+  };
+  // 冷却塔汽羽：塔口向 +x 漂移上升，14-20s 循环
+  addPlume(150,56,-78,8,17,26,62,.34,17,24,0xffffff);
+  addPlume(180,48,-52,7,15,22,54,.34,14,20,0xffffff);
+  // 锅炉烟囱淡烟
+  addPlume(5,47.5,108,4,16,8,24,.2,12,8,0xdde2e4);
+}
+function artEnvUpdate(dt,t){
+  const E=scene.userData.env;if(!E)return;
+  const ps=E.plumes||[];
+  for(let i=0;i<ps.length;i++){const p=ps[i],u=(t/p.T+p.ph)%1;
+    p.sp.material.opacity=Math.sin(u*Math.PI)*p.op;
+    p.sp.position.set(p.x+u*p.dx,p.y+u*p.ry,p.z);
+    const s=p.s0+u*(p.s1-p.s0);p.sp.scale.set(s,s*.72,1);
+  }
+  const cs=E.clarifiers||[];
+  for(let i=0;i<cs.length;i++)cs[i].b.rotation.y+=dt*cs[i].sp;
+  const vs=E.vehicles||[];
+  for(let i=0;i<vs.length;i++){const v=vs[i];v.t=(v.t+dt*v.sp/v.total)%1;
+    let dd=v.t*v.total,si=0;
+    while(si<v.seg.length-1&&dd>v.seg[si]){dd-=v.seg[si];si++;}
+    const A=v.wp[si],B=v.wp[(si+1)%v.wp.length],f=dd/v.seg[si];
+    v.g.position.set(A[0]+(B[0]-A[0])*f,0,A[1]+(B[1]-A[1])*f);
+    v.g.rotation.y=Math.atan2(-(B[1]-A[1]),B[0]-A[0]);
+  }
+}
+function createNextScene(){
+  // 关闭上一版的装饰性特效，避免两套视觉语言互相污染
+  if(aiCore)aiCore.g.visible=false;
+  for(const b of edgeBrains){b.g.visible=false;b.dots.visible=false;for(const c of b.cones)c.visible=false;}
+  if(scanRing)scanRing.g.visible=false;
+  if(fx.groundGrid)fx.groundGrid.grid.visible=false;
+  if(fx.rain)fx.rain.points && (fx.rain.points.visible=false);
+  for(const l of labels)l.visible=false;
+  for(const s of sensorGroups)s.visible=false;
+  for(const r of statusRings)r.visible=false;
+  for(const d of drones)d.g.visible=false;
+  // 移除旧版弧线和悬浮小脑附属物（按几何与材质特征筛选，不影响设备）
+  const remove=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='TubeGeometry'&&o.material&&o.material.isMeshBasicMaterial)remove.push(o);if(o.isMesh&&o.geometry&&['OctahedronGeometry','TorusGeometry'].includes(o.geometry.type)&&o.material&&o.material.isMeshBasicMaterial)remove.push(o);});for(const o of remove)o.visible=false;
+  createCampusNext();createBrainHub();createUnitNodes();createProcessRoute();createZoneLabels();createNextUI();bindNextInteraction();
+  createRobotFleet();createMorningArt();industrializeReactors();createModeNarrative();artLighting();artModes();artReactors();artEnv();homeView();setMode('overview');window.__setMode=setMode;window.__next=NEXT;
+}
 /* ========== 远景厂区 ========== */
 let steam = null, beacons = [];
 function createBackdrop() {
-  const rnd = seededRandom(21), d = new THREE.Object3D();
-  // 远景不做城市高楼：改成"相邻化工园区"的轮廓——细高塔器、卧罐、球罐、球形罐组、管廊骨架
-  // 远景剪影：抬亮 + 关雾。否则会被暗紫雾染成一条横贯画面的黑带
-  // 远景：颜色贴近雾色 + 开启雾，形成空气透视（不再边缘偏硬像背景板）
-  const mat = new THREE.MeshBasicMaterial({ color: 0x30354a, fog: true });
-  const towers = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10), mat, 130);
-  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, 60);
-  const drums = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14), mat, 70);
-  const spheres = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), mat, 40);
-  const pick = (lo, hi) => { const a = rnd() * Math.PI * 2, dist = lo + rnd() * (hi - lo); return [Math.cos(a) * dist, Math.sin(a) * dist]; };
-  // 细高塔器（炼厂/裂解装置轮廓）
-  for (let i = 0; i < 130; i++) {
-    let [x, z] = pick(340, 620);
-    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(340, 620);
-    const h = 18 + rnd() * 42, r = 1.4 + rnd() * 2.6;
-    d.scale.set(r, h, r); d.position.set(x, h / 2, z); d.updateMatrix(); towers.setMatrixAt(i, d.matrix);
+  const rnd = seededRandom(21), d = new THREE.Object3D(), tint = new THREE.Color();
+  // 农田拼块：低饱和小麦/橄榄/翻耕/浅绿，铺出半径 420–1500 的郊区平原（不再是大片黑虚空）
+  const farmCols = [0x86985e, 0x9ea768, 0xb09a62, 0x7c9a62, 0xb7ad76, 0x6f8a56];
+  const farm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshLambertMaterial({ color: 0xffffff }), 44);
+  let fi = 0;
+  while (fi < 44) {
+    const a = rnd() * Math.PI * 2, dist = 420 + rnd() * 1080;
+    const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+    d.rotation.set(0, rnd() * Math.PI, 0);
+    d.scale.set(90 + rnd() * 130, .5, 80 + rnd() * 120);
+    d.position.set(x, .25, z); d.updateMatrix(); farm.setMatrixAt(fi, d.matrix);
+    tint.setHex(farmCols[(rnd() * farmCols.length) | 0]).offsetHSL((rnd() - .5) * .015, 0, (rnd() - .5) * .045);
+    farm.setColorAt(fi, tint); fi++;
   }
-  // 厂房/炉箱（矮而宽，点缀在塔群之间）
-  for (let i = 0; i < 60; i++) {
-    let [x, z] = pick(360, 640);
-    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(360, 640);
-    const h = 5 + rnd() * 9, w = 9 + rnd() * 16;
-    d.scale.set(w, h, w * (.5 + rnd() * .6)); d.position.set(x, h / 2, z); d.updateMatrix(); boxes.setMatrixAt(i, d.matrix);
+  farm.computeBoundingSphere(); scene.add(farm);
+  // 围墙外近郊草地拼块：农田从 420 才开始，260–520 这圈用不同绿补满，不留裸地沙荒带
+  const meadowCols = [0x6a8a58, 0x7d9a5e, 0x8fa862, 0x5f8252, 0xa3a866, 0x74935c];
+  const meadow = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), 34);
+  let mi = 0;
+  while (mi < 34) {
+    const a = rnd() * Math.PI * 2, dist = 290 + rnd() * 240;
+    const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+    if (Math.abs(x) < 268 && Math.abs(z) < 158) continue;
+    d.rotation.set(0, rnd() * Math.PI, 0);
+    d.scale.set(40 + rnd() * 70, .4, 34 + rnd() * 60); d.position.set(x, .22, z); d.updateMatrix(); meadow.setMatrixAt(mi, d.matrix);
+    tint.setHex(meadowCols[(rnd() * meadowCols.length) | 0]).offsetHSL((rnd() - .5) * .02, 0, (rnd() - .5) * .05); meadow.setColorAt(mi, tint); mi++;
   }
-  // 卧罐（横躺，靠旋转读出圆柱感）
-  for (let i = 0; i < 70; i++) {
-    let [x, z] = pick(350, 600);
-    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(350, 600);
-    const r = 2.2 + rnd() * 3, len = 8 + rnd() * 18;
-    d.scale.set(r, len, r); d.rotation.z = Math.PI / 2; d.position.set(x, r + 1, z);
-    d.updateMatrix(); drums.setMatrixAt(i, d.matrix);
-    d.rotation.z = 0;
-  }
-  // 球罐群（LPG 仓储轮廓）
-  for (let i = 0; i < 40; i++) {
-    let [x, z] = pick(380, 640);
-    while (z > 40 && Math.abs(x) < 330) [x, z] = pick(380, 640);
-    const r = 4 + rnd() * 5.5;
-    d.scale.set(r, r, r); d.position.set(x, r + 1, z); d.updateMatrix(); spheres.setMatrixAt(i, d.matrix);
-  }
-  towers.computeBoundingSphere(); boxes.computeBoundingSphere();
-  drums.computeBoundingSphere(); spheres.computeBoundingSphere();
-  scene.add(towers, boxes, drums, spheres);
+  meadow.computeBoundingSphere(); scene.add(meadow);
 
-  const beaconGeo = new THREE.SphereGeometry(1.3, 8, 6);
-  const stackMat = new THREE.MeshBasicMaterial({ color: 0x343a50, fog: true });
-  const stacks = [[120, -230, 150], [-330, -180, 130], [300, 40, 122], [-420, 160, 108], [40, -330, 165]];
-  for (const [x, z, h] of stacks) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.4, h, 14), stackMat); s.position.set(x, h / 2, z); scene.add(s);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 4, 14), new THREE.MeshBasicMaterial({ color: 0x8f96a2 })); band.position.set(x, h - 7, z); scene.add(band);
-    const b = new THREE.Mesh(beaconGeo, new THREE.MeshBasicMaterial({ color: CONFIG.palette.beacon, fog: false }));
-    b.position.set(x, h + 1.6, z); scene.add(b); beacons.push(b);
+  // 防风林带：针叶锥冠 + 阔叶球冠混植，株距/树高抖动并带双排与零散树丛，避免等距同款
+  const crownMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const cone = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), crownMat, 260);
+  const blob = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), crownMat, 260);
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), new THREE.MeshLambertMaterial({ color: 0x6b5a44 }), 520);
+  let ci = 0, bi = 0, ti = 0;
+  const tree = (x, z) => {
+    const h = 7 + rnd() * 13, r = 3 + rnd() * 3.2, th = 2 + rnd() * 1.5;
+    tint.setHex(0x4f6a40).offsetHSL((rnd() - .5) * .03, (rnd() - .5) * .1, (rnd() - .5) * .09);
+    d.rotation.set(0, 0, 0);
+    if (rnd() < .55 && ci < 260) { d.scale.set(r, h, r); d.position.set(x, th + h / 2, z); d.updateMatrix(); cone.setMatrixAt(ci, d.matrix); cone.setColorAt(ci++, tint); }
+    else if (bi < 260) { d.scale.set(r * 1.1, h * .62, r * 1.1); d.position.set(x, th + h * .5, z); d.updateMatrix(); blob.setMatrixAt(bi, d.matrix); blob.setColorAt(bi++, tint); }
+    d.scale.set(1.1, th, 1.1); d.position.set(x, th / 2, z); d.updateMatrix(); trunk.setMatrixAt(ti++, d.matrix);
+  };
+  for (let b = 0; b < 9 && ti < 514; b++) {
+    const a0 = rnd() * Math.PI * 2, r0 = 380 + rnd() * 300, len = 150 + rnd() * 220;
+    const tx = -Math.sin(a0), tz = Math.cos(a0);
+    for (let sPos = -len / 2; sPos < len / 2 && ti < 510; sPos += 11 + rnd() * 14) {
+      const x = Math.cos(a0) * r0 + tx * sPos, z = Math.sin(a0) * r0 + tz * sPos;
+      if (Math.abs(x) < 280 && Math.abs(z) < 170) continue;
+      tree(x, z);
+      if (rnd() < .4) tree(x + (rnd() - .5) * 9 + Math.cos(a0) * 7, z + (rnd() - .5) * 9 + Math.sin(a0) * 7);
+    }
   }
-  // 蒸汽 / 烟羽
+  for (let g = 0; g < 9 && ti < 508; g++) {
+    const a0 = rnd() * Math.PI * 2, r0 = 300 + rnd() * 320, cx = Math.cos(a0) * r0, cz = Math.sin(a0) * r0;
+    if (Math.abs(cx) < 300 && Math.abs(cz) < 190) continue;
+    for (let k = 0; k < 5 + rnd() * 5; k++) tree(cx + (rnd() - .5) * 34, cz + (rnd() - .5) * 34);
+  }
+  cone.count = ci; blob.count = bi; trunk.count = ti;
+  cone.computeBoundingSphere(); blob.computeBoundingSphere(); trunk.computeBoundingSphere(); scene.add(cone, blob, trunk);
+
+  // 邻厂轮廓：3 簇塔器/烟囱/箱体/球罐（650–1000 外），不透明受光，靠雾做空气透视
+  const farMat = new THREE.MeshBasicMaterial({ color: 0x8b9aa5 });   // 不透明雾灰剪影：只靠雾做空气透视，不受主光直射
+  const farTowers = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 10), farMat, 46);
+  const farBoxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), farMat, 24);
+  const farSpheres = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), farMat, 15);
+  let fti = 0, fbi = 0, fsi = 0;
+  for (const [cx, cz] of [[-760, -430], [240, -860], [820, 300]]) {
+    for (let i = 0; i < 15 && fti < 46; i++, fti++) {
+      const tall = rnd() < .28, h = tall ? 62 + rnd() * 46 : 18 + rnd() * 34, r = tall ? 2 + rnd() * 1.6 : 2.4 + rnd() * 3;
+      d.rotation.set(0, 0, 0); d.scale.set(r, h, r);
+      d.position.set(cx + (rnd() - .5) * 300, h / 2, cz + (rnd() - .5) * 300); d.updateMatrix();
+      farTowers.setMatrixAt(fti, d.matrix);
+    }
+    for (let i = 0; i < 8 && fbi < 24; i++, fbi++) {
+      const h = 8 + rnd() * 16, w = 14 + rnd() * 22;
+      d.rotation.set(0, 0, 0); d.scale.set(w, h, w * (.6 + rnd() * .5));
+      d.position.set(cx + (rnd() - .5) * 320, h / 2, cz + (rnd() - .5) * 320); d.updateMatrix();
+      farBoxes.setMatrixAt(fbi, d.matrix);
+    }
+    for (let i = 0; i < 5 && fsi < 15; i++, fsi++) {
+      const r = 5 + rnd() * 6;
+      d.rotation.set(0, 0, 0); d.scale.set(r, r, r);
+      d.position.set(cx + (rnd() - .5) * 260, r + 2, cz + (rnd() - .5) * 260); d.updateMatrix();
+      farSpheres.setMatrixAt(fsi, d.matrix);
+    }
+  }
+  farTowers.computeBoundingSphere(); farBoxes.computeBoundingSphere(); farSpheres.computeBoundingSphere();
+  scene.add(farTowers, farBoxes, farSpheres);
+
+  // 近景 5 根烟囱：改受光混凝土实体，加基座落地，顶部红白航空带 + 障碍灯
+  const stackMat = new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: .85, metalness: .05 });
+  const plinthMat = new THREE.MeshStandardMaterial({ color: 0x7c7872, roughness: .95 });
+  const shells = new THREE.InstancedMesh(new THREE.CylinderGeometry(3.2, 5.4, 1, 14), stackMat, 5);
+  const plinths = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), plinthMat, 5);
+  const redBands = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14),
+    new THREE.MeshStandardMaterial({ color: 0xb04438, roughness: .6 }), 10);
+  const whiteBands = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14),
+    new THREE.MeshStandardMaterial({ color: 0xd9d4c8, roughness: .7 }), 10);
+  const beaconGeo = new THREE.SphereGeometry(1.3, 8, 6);
+  const stacks = [[120, -230, 150], [-330, -180, 130], [300, 40, 122], [-420, 160, 108], [40, -330, 165]];
+  let ki = 0;
+  for (const [x, z, h] of stacks) {
+    d.rotation.set(0, 0, 0);
+    d.scale.set(1, h, 1); d.position.set(x, 6 + h / 2, z); d.updateMatrix(); shells.setMatrixAt(ki, d.matrix);
+    d.scale.set(10, 6, 10); d.position.set(x, 3, z); d.updateMatrix(); plinths.setMatrixAt(ki, d.matrix);
+    for (let k = 0; k < 4; k++) {
+      const y = 6 + h - 4 - k * 7, frac = (y - 6) / h, r = 5.4 - 2.2 * frac + .35;
+      d.scale.set(r, 5, r); d.position.set(x, y, z); d.updateMatrix();
+      if (k % 2 === 0) redBands.setMatrixAt(ki * 2 + k / 2, d.matrix);
+      else whiteBands.setMatrixAt(ki * 2 + (k - 1) / 2, d.matrix);
+    }
+    const b = new THREE.Mesh(beaconGeo, new THREE.MeshBasicMaterial({ color: CONFIG.palette.beacon, fog: false }));
+    b.position.set(x, 6 + h + 1.6, z); scene.add(b); beacons.push(b);
+    ki++;
+  }
+  shells.computeBoundingSphere(); plinths.computeBoundingSphere();
+  redBands.computeBoundingSphere(); whiteBands.computeBoundingSphere();
+  scene.add(shells, plinths, redBands, whiteBands);
+
+  // 蒸汽/淡烟：冷却塔白雾源已移除（由另一补丁负责），只留烟囱与裂解炉淡烟
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   rg.addColorStop(0, 'rgba(255,255,255,.46)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -2226,10 +3146,7 @@ function createBackdrop() {
   tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;   // 同 DOT_TEX：避免小粒子退化成方块
   steam = [];
   const origins = [];
-  for (const [x, z, h] of stacks) origins.push([x, h + 2, z, 150, 15, .16, 34]);
-  // 冷却塔白雾（更大更软）
-  origins.push([150, 56, -78, 220, 34, .12, 46]);
-  origins.push([180, 48, -52, 190, 30, .12, 42]);
+  for (const [x, z, h] of stacks) origins.push([x, h + 8, z, 150, 15, .16, 34]);
   // 裂解炉烟囱
   for (const x of [74, 94, 114, 134]) origins.push([x, 49, -63, 70, 8, .1, 26]);
   for (const [x, y, z, N, size, op, rise] of origins) {
@@ -2238,14 +3155,12 @@ function createBackdrop() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
-    // 尺寸从 size*2.4 收到 size*1.5：原来的尺寸在近景会被放成一大片白纸。
-    // 再配顶点色按年龄淡入——刚出生的粒子全挤在烟囱口，不淡入会叠成不透明白块。
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, color: 0xe8dccb, size: size * 1.5, vertexColors: true, transparent: true, opacity: op * .2, depthWrite: false, sizeAttenuation: true }));
+    // 淡烟比旧版实一点：读得出"烟囱在工作"，仍保持柔边（顶点色按年龄淡入淡出）
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: tex, color: 0xe8dccb, size: size * 1.5, vertexColors: true, transparent: true, opacity: op * .85, depthWrite: false, sizeAttenuation: true }));
     pts.frustumCulled = false; scene.add(pts);
     steam.push({ pos, life, col, geo, origin: new THREE.Vector3(x, y, z), rise });
   }
 }
-
 /* ========== 动画 ========== */
 const clock = new THREE.Clock();
 const dummy = new THREE.Object3D();
@@ -2475,7 +3390,7 @@ function updateAnimations(dt, t) {
 /* ========== HUD ========== */
 const AGENT_MSGS = [
   '<b>中枢大脑</b> · 1 套主用 + 1 套热备 · 全端侧部署，数据不出厂',
-  '<b>端侧小脑 6/6 在线</b> · 反应器 / 精馏塔 / 压缩机 / 换热网络 / 公用工程 / 安全报警',
+  '<b>端侧小脑 7/7 在线</b> · 反应器 / 精馏塔 / 压缩机 / 换热网络 / 公用工程 / 安全报警',
   '小脑 R-201 上报 <b>WARN</b> · 热点评分 0.87 · 已转大脑跨环节耦合判定',
   '<b>大脑</b> 联合两小脑证据 · 判定同一根因 · 置信 94.2% · 待 setpoint 批准门',
   '小脑 P-2103A 振动趋势异常 · <b>预测 26h</b> 后越限 · 大脑已排入检修建议',
@@ -2501,13 +3416,14 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   updateAnimations(dt, t);
+  updateNext(dt, t);
   controls.update();
   renderer.render(scene, camera);
   frames++; fpsT += dt;
   if (fpsT >= .5) { if (CONFIG.showFps) fpsEl.textContent = `${Math.round(frames / fpsT)} FPS`; frames = 0; fpsT = 0; }
 }
 window.__scene = scene; window.__camera = camera;
-window.__view = (p, t) => { camera.position.set(...p); controls.target.set(...t); controls.update(); };
+window.__view = (p, t) => { camAnim=null; camera.position.set(...p); controls.target.set(...t); controls.update(); };
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -2516,37 +3432,13 @@ addEventListener('resize', () => {
 (async () => {
   const bar = document.querySelector('#bar i'), step = document.getElementById('step');
   const steps = [
-    ['铺设厂区与道路', () => { createSky(); createGround(); createLights(); }],
-    ['建设常减压与催化裂化装置', () => { createCDU(); createFCC(); }],
-    ['安装乙烯裂解炉群', createCracker],
-    ['建造罐区与公用工程', () => { createTankFarm(); const u = createUtilities(); window.__ct = u; }],
-    ['建造控制室与火炬', () => { createControlRoom(); createFlare(); }],
-    ['吊装核心反应与分离装置', createHeroUnit],
-    ['架设全厂管廊', createRacks],
-    ['布置厂区细节 · 罐车 / 泛光灯 / 装卸区', createSiteDetail],
-    ['接入数字孪生 · 传感器 / 扫描 / AI 中枢 / 特效层', () => {
-      createSensors(); createAICore(); createEdgeBrains(); createScanRing(); createDrones();
-      arcPulses = createArcs(); createRoadFlows();
-      createAIFX(); createAIFX2();
-    }],
-    ['点亮全息面板与远景', () => {
-      createPanels(); createBackdrop();
-      createLabel('常减压装置', -176, 92, -68, 'CDU · 800 万吨/年');
-      createLabel('催化裂化', -100, 62, -74, 'FCC · 300 万吨/年');
-      createLabel('乙烯裂解', 22, 78, -94, 'CRACKER · 120 万吨/年');   // 原 x=104 在正面机位会被右侧面板压住只露一个字
-      createLabel('原料罐区', -148, 34, 82, 'TANK FARM · 48 万 m³');
-      createLabel('公用工程', 92, 100, -62, 'UTILITIES');   // 原 x=176 在正面/俯视机位会被右侧面板盖住
-      createLabel('中央控制室', -62, 32, 42, 'CCR');
-      createLabel('火炬', 150, 132, -70, 'FLARE');   // 原 x=206 在俯视机位会被右上「数据面板」按钮压住
-      createLabel('核心反应与分离', 30, 26, 50, 'REACTION & SEPARATION');   // 作为区域牌放在核心区正前方的前场：脑球占住了上方空间，左右两侧又各有小脑标签
-      // 两级脑标注：中枢高、小脑贴各自装置，字体层级通过 y 高度和副标区分
-      createLabel('中枢大脑', -2, 136, 4, 'CENTRAL BRAIN · 全端侧', true);   // 内核 10.8 / 外骨架 17.6 / 光罩 22.8，标签须抬到 y=186 以上
-      // 小脑标签直接从 EDGE_DEFS 生成：位置与 3D 节点共用同一份数据，改坐标不会漏改标签
-      for (const d of EDGE_DEFS) {
-        createLabel(d.name, d.x, d.y + (d.ly || 14), d.z, 'EDGE · ' + d.sub.split('· ')[1]);
-      }
-    }],
-    ['绑定交互', () => controls.update()],
+    ['构建清晨天空与工业光照', () => { createSky(); createGround(); createLights(); }],
+    ['建设流化床、反应器与精馏装置', createHeroUnit],
+    ['铺设主干管廊与厂际连接', createRacks],
+    ['建设冷却塔、罐区与公用设施', () => { createTankFarm(); createUtilities(); createFlare(); }],
+    ['布置厂区道路、车辆与物流设施', createSiteDetail],
+    ['建设生产厂房、配套设施与两级智能体', createNextScene],
+    ['生成运行数据面板', () => { createPanels(); createBackdrop(); }],
   ];
   for (let i = 0; i < steps.length; i++) {
     step.textContent = steps[i][0]; bar.style.width = `${(i / steps.length) * 100}%`;

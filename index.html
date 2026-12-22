@@ -24,7 +24,7 @@
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .32; } }
 
   #kpis { position: absolute; right: 26px; top: 22px; display: flex; gap: 10px; }
-  .kpi { padding: 11px 16px 10px; min-width: 96px; }
+  .kpi { padding: 11px 14px 10px; min-width: 100px; box-sizing:border-box; }
   .kpi .k { font-size: 10px; color: #6f9dc4; letter-spacing: 1.4px; }
   .kpi .v { margin-top: 5px; font: 600 20px/1 "Bahnschrift", "Segoe UI", sans-serif; color: #8fd8ff;
     text-shadow: 0 0 14px rgba(60,190,255,.45); }
@@ -103,7 +103,7 @@
   <div id="kpis">
     <div class="kpi glass"><div class="k">实时吞吐</div><div class="v">1,846<small>t/d</small></div></div>
     <div class="kpi glass"><div class="k">在运装置</div><div class="v">27<small>套</small></div></div>
-    <div class="kpi glass"><div class="k">智能体在线</div><div class="v">6<small>/6</small></div></div>
+    <div class="kpi glass"><div class="k">智能体在线</div><div class="v">7<small>/7</small></div></div>
     <div class="kpi glass warn"><div class="k">预测告警</div><div class="v">2<small>项</small></div></div>
   </div>
   <div id="legend" class="glass">
@@ -133,19 +133,20 @@
 <div id="loader"><h2>正在构建化工基地</h2><div id="bar"><i></i></div><div id="step"></div>
 <div id="slownote" style="display:none;margin-top:14px;font-size:11.5px;color:#7d93ab;letter-spacing:.6px;line-height:1.7">
 首次打开需下载约 220KB 资源，请稍候。<br>若长时间无响应，请确认网络可访问 github.io</div></div>
-
 <script>
   if ('ontouchstart' in window) {
     document.getElementById('hint').textContent = '单指拖动旋转 · 双指缩放平移';
   }
+  // 网络慢时给出明确提示，避免"白屏以为打不开"
   setTimeout(() => {
     const n = document.getElementById('slownote');
     if (n && document.getElementById('loader')) n.style.display = 'block';
   }, 3500);
 
+
   (function () {
     var FILES = ['three.min.js', 'orbit.min.js', 'room.min.js', 'app.js'];
-    var W = [0.791, 0.035, 0.004, 0.169];
+    var W = [0.717, 0.032, 0.004, 0.247];
     var TW = W.reduce(function (a, b) { return a + b; }, 0);
     var bar = document.querySelector('#bar > i');
     var step = document.getElementById('step');
