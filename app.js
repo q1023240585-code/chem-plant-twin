@@ -3856,15 +3856,17 @@ addEventListener('resize', () => {
     ['建设生产厂房、配套设施与两级智能体', createNextScene],
     ['生成运行数据面板', () => { createPanels(); createBackdrop(); }],
   ];
+  // 每步之间让出主线程；rAF 在后台/不可见标签会被浏览器暂停，这里用 rAF 与 60ms 定时器竞速兜底
+  const yieldFrame = () => new Promise(r => { let done = false; const fn = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(fn); setTimeout(fn, 60); });
   for (let i = 0; i < steps.length; i++) {
     step.textContent = steps[i][0]; bar.style.width = `${(i / steps.length) * 100}%`;
-    await new Promise(r => requestAnimationFrame(r));
+    await yieldFrame();
     steps[i][1]();
   }
   // 全厂统一开启投影/受影（构建完成后再遍历一次，避免每处构造函数都要改）
   enableShadows(scene);
   bar.style.width = '100%';
-  await new Promise(r => requestAnimationFrame(r));
+  await yieldFrame();
   const loader = document.getElementById('loader'); loader.style.opacity = '0';
   setTimeout(() => loader.remove(), 900);
   animate();

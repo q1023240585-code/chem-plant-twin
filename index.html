@@ -132,16 +132,56 @@
 
 <div id="loader"><h2>正在构建化工基地</h2><div id="bar"><i></i></div><div id="step"></div>
 <div id="slownote" style="display:none;margin-top:14px;font-size:11.5px;color:#7d93ab;letter-spacing:.6px;line-height:1.7">
-首次打开需下载约 220KB 资源，请稍候。<br>若长时间无响应，请确认网络可访问 github.io</div></div>
+正在初始化三维场景，请稍候。<br>若超过 30 秒仍未进入，请刷新重试。</div></div>
 <script>
+  // IE / 旧版 Edge（无 WebGL2、不支持 ES6+）无法运行三维场景：先把加载页换成明确提示，避免"卡住"的假象
+  (function () {
+    var ie = /MSIE |Trident\//.test(navigator.userAgent) || !('noModule' in document.createElement('script'));
+    if (ie) {
+      var l = document.getElementById('loader');
+      if (l) {
+        l.innerHTML = '<h2 style="letter-spacing:2px">请改用 Chrome / Edge 打开</h2>' +
+          '<p style="max-width:520px;line-height:1.9;font-size:13px;color:#c9d8e6;text-align:center;margin:0 20px">' +
+          '本页面是三维数字孪生场景，需要支持 WebGL 的新版浏览器。<br>当前浏览器（IE / 旧版 Edge 内核）不支持，因此无法显示。<br><br>' +
+          '请用 <b>Chrome</b> 或 <b>Edge</b>（Windows 自带）打开本文件；手机用系统浏览器或 Safari / Chrome。</p>';
+      }
+      return;
+    }
+  })();
   if ('ontouchstart' in window) {
     document.getElementById('hint').textContent = '单指拖动旋转 · 双指缩放平移';
   }
-  // 网络慢时给出明确提示，避免"白屏以为打不开"
+  // 仅在构建确实很慢时给出等待提示（离线版不涉及网络下载）
   setTimeout(() => {
     const n = document.getElementById('slownote');
     if (n && document.getElementById('loader')) n.style.display = 'block';
-  }, 3500);
+  }, 8000);
+  // 把真实错误显示到加载页，便于用户看到原因（如浏览器不支持 WebGL）
+  window.addEventListener('error', function (e) {
+    var st = document.getElementById('step');
+    if (st && document.getElementById('loader')) {
+      st.style.color = '#ffb4a0';
+      st.textContent = '初始化出错：' + ((e && e.message) || '未知错误') + '。请用较新的 Chrome / Edge 浏览器打开，并确认已开启硬件加速（WebGL）。';
+    }
+  });
+  try {
+    var __cv = document.createElement('canvas');
+    if (!(window.WebGLRenderingContext && (__cv.getContext('webgl2') || __cv.getContext('webgl')))) {
+      var __st = document.getElementById('step');
+      if (__st) { __st.style.color = '#ffb4a0'; __st.textContent = '当前浏览器未启用 WebGL（三维渲染），请用 Chrome / Edge 打开并在设置中开启硬件加速。'; }
+    }
+  } catch (e) {}
+</script>
+
+<script>
+  // 这是联网版（CDN 加载 three.js）。若 2.5 秒内模块还没开始初始化，多半是断网/访问不了 unpkg，给出明确指引
+  setTimeout(function () {
+    var st = document.getElementById('step');
+    if (st && document.getElementById('loader') && !st.textContent) {
+      st.style.color = '#ffb4a0';
+      st.textContent = '未检测到 three.js 加载：此文件为联网版，需要访问 unpkg.com。离线请改用「化工数字孪生-桌面离线版.html」。';
+    }
+  }, 5000);
 
 
   (function () {
