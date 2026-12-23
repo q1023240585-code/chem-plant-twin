@@ -2709,7 +2709,7 @@ function updateNext(dt,t){
   }
   for(const r of NEXT.robots){if(NEXT.mode!=='local')r.t=(r.t+dt*r.speed)%1;const p=r.curve.getPointAt(r.t),q=r.curve.getPointAt((r.t+.002)%1);r.g.position.copy(p);r.g.position.y=.35;r.g.lookAt(q.x,.35,q.z);r.g.rotateY(Math.PI/2);if(r.g.userData.arm)r.g.userData.arm.rotation.y=Math.sin(t*.7+r.phase)*.25;r.g.userData.beacon.material.color.setHex(NEXT.mode==='local'?0xe7ad61:0x66d5c3);if(r.arrows&&NEXT.mode==='robots'){for(let i=0;i<6;i++){const a=r.arrows[i],u=(r.t*4+i/6)%1;const p2=r.curve.getPointAt(u,ART._v2),q2=r.curve.getPointAt((u+.005)%1,ART._v3);a.position.copy(p2);a.position.y=.8;ART._v1.subVectors(q2,p2);if(ART._v1.lengthSq()>1e-6){ART._v1.normalize();a.quaternion.setFromUnitVectors(ART._up,ART._v1);}}}}
   if(NEXT.robotHub)NEXT.robotHub.rotation.y+=dt*.08;
-  if(camAnim){camAnim.u=Math.min(1,(performance.now()-camAnim.start)/1500);const e=camAnim.u*camAnim.u*(3-2*camAnim.u);camera.position.lerpVectors(camAnim.from,camAnim.to,e);controls.target.lerpVectors(camAnim.tf,camAnim.tt,e);if(camAnim.u===1)camAnim=null;}artLightingUpdate(dt,t);artModesUpdate(dt,t);artEnvUpdate(dt,t);cabinUpdate(dt,t);holxUpdate(dt,t);robotV3Update(dt,t);brainLinkUpdate(dt,t);robotsXUpdate(dt,t);overviewFXUpdate(dt,t);
+  if(camAnim){camAnim.u=Math.min(1,(performance.now()-camAnim.start)/1500);const e=camAnim.u*camAnim.u*(3-2*camAnim.u);camera.position.lerpVectors(camAnim.from,camAnim.to,e);controls.target.lerpVectors(camAnim.tf,camAnim.tt,e);if(camAnim.u===1)camAnim=null;}artLightingUpdate(dt,t);artModesUpdate(dt,t);artEnvUpdate(dt,t);cabinUpdate(dt,t);holxUpdate(dt,t);robotV3Update(dt,t);brainLinkUpdate(dt,t);robotsXUpdate(dt,t);overviewFXUpdate(dt,t);detailUpdate(dt,t);robotTypesUpdate(dt,t);
 }
 function createNextUI(){
   document.getElementById('brand').querySelector('h1').textContent='化工生产基地 · 全流程数字孪生座舱';
@@ -3790,6 +3790,321 @@ function overviewFXUpdate(dt,t){
   }
 }
 
+/* ---------- 本轮钩子：设备详情卡 / 机器人类型-作业匹配 ---------- */
+function detailInit(){
+  if(window.__detail)return;
+  var D=window.__detail={key:undefined,lost:undefined,render:function(){}};
+  // 隐藏旧 #inspector（座舱样式曾把它移到底部中央；资料展示统一交给 detailCard）
+  var st=document.createElement('style');st.id='detailCardStyle';
+  st.textContent='#inspector{display:none!important}'
+   +'#detailCard{position:fixed;left:50%;bottom:76px;transform:translateX(-50%) translateY(10px);box-sizing:border-box;width:440px;max-width:calc(100vw - 32px);max-height:min(60vh,560px);overflow-y:auto;overflow-x:hidden;z-index:16;padding:15px 18px 13px;background:linear-gradient(178deg,rgba(8,18,31,.95),rgba(5,11,20,.93));border:1px solid rgba(79,227,255,.36);border-radius:2px;box-shadow:0 14px 44px rgba(0,0,0,.6),0 0 22px rgba(79,227,255,.12);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#d9edf6;font-family:"Microsoft YaHei",sans-serif;opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;user-select:none;-webkit-user-select:none}'
+   +'#detailCard.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}'
+   +'#detailCard:before{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;border-left:2px solid #4fe3ff;border-top:2px solid #4fe3ff;pointer-events:none}'
+   +'#detailCard:after{content:"";position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;border-right:2px solid #4fe3ff;border-bottom:2px solid #4fe3ff;pointer-events:none}'
+   +'#detailCard::-webkit-scrollbar{width:4px}#detailCard::-webkit-scrollbar-thumb{background:rgba(79,227,255,.28)}'
+   +'#detailCard .dClose{position:absolute;right:8px;top:8px;width:26px;height:26px;background:rgba(79,227,255,.07);border:1px solid rgba(79,227,255,.3);color:#9fc6d8;font:400 15px/22px Bahnschrift,"Microsoft YaHei";cursor:pointer;text-align:center;padding:0;border-radius:2px}'
+   +'#detailCard .dClose:hover{color:#fff;border-color:#4fe3ff;box-shadow:0 0 10px rgba(79,227,255,.3)}'
+   +'#detailCard .dEyebrow{font:500 9px Bahnschrift;letter-spacing:2.6px;color:#4fe3ff;margin-bottom:7px;padding-right:30px}'
+   +'#detailCard h3{margin:0;font:600 17px/1.3 "Microsoft YaHei";color:#eef8ff;letter-spacing:1px;padding-right:30px;text-shadow:0 0 14px rgba(79,227,255,.3)}'
+   +'#detailCard .dChips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px}'
+   +'#detailCard .dChips span{font:500 10px "Microsoft YaHei";letter-spacing:.5px;padding:3px 8px;border:1px solid rgba(79,227,255,.25);color:#9fd3e6;background:rgba(79,227,255,.05);border-radius:2px;white-space:nowrap}'
+   +'#detailCard .dChips span.amber{border-color:rgba(255,180,77,.4);color:#ffcf8a;background:rgba(255,180,77,.07)}'
+   +'#detailCard .dChips span.green{border-color:rgba(70,232,138,.35);color:#7fe8ae;background:rgba(70,232,138,.06)}'
+   +'#detailCard .dKpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}'
+   +'#detailCard .dKpis div{background:rgba(79,227,255,.05);border:1px solid rgba(79,227,255,.16);padding:7px 9px 6px;position:relative;min-width:0}'
+   +'#detailCard .dKpis div:before{content:"";position:absolute;right:-1px;bottom:-1px;width:6px;height:6px;border-right:1px solid rgba(79,227,255,.5);border-bottom:1px solid rgba(79,227,255,.5)}'
+   +'#detailCard .dKpis .k{font:400 9px "Microsoft YaHei";color:#6496b4;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+   +'#detailCard .dKpis .v{margin-top:3px;font:600 13px/1.25 Bahnschrift,"Microsoft YaHei";color:#8fd8ff;text-shadow:0 0 10px rgba(60,190,255,.4);word-break:break-all}'
+   +'#detailCard .dSec{font:600 11px "Microsoft YaHei";color:#8fd4e8;letter-spacing:2px;display:flex;align-items:center;gap:7px;margin:10px 0 6px}'
+   +'#detailCard .dSec:before{content:"";width:3px;height:10px;background:#4fe3ff;box-shadow:0 0 7px #4fe3ff;flex:none}'
+   +'#detailCard .dSec em{font:400 7.5px Bahnschrift;color:#4c7d95;letter-spacing:1.6px;margin-left:auto;font-style:normal}'
+   +'#detailCard p{margin:0 0 6px;font:400 11.5px/1.75 "Microsoft YaHei";color:#adc9d4}'
+   +'#detailCard .dBrain{border:1px solid rgba(79,227,255,.14);background:rgba(79,227,255,.04);padding:8px 10px;margin:2px 0 4px}'
+   +'#detailCard .dBrain b{font:600 11.5px "Microsoft YaHei";color:#d9edf6}'
+   +'#detailCard .dBrain .tag{font:400 8.5px Bahnschrift;color:#ffb44d;letter-spacing:1px;margin-left:7px}'
+   +'#detailCard .dBrain p{margin:5px 0 0;font-size:10.5px;color:#9dc3d0;line-height:1.7}'
+   +'#detailCard .dState{display:flex;align-items:center;gap:7px;margin-top:7px;font:500 10px "Microsoft YaHei";color:#7fe8ae;border-top:1px solid rgba(255,255,255,.08);padding-top:7px}'
+   +'#detailCard .dState i{width:6px;height:6px;border-radius:50%;background:#46e88a;box-shadow:0 0 8px rgba(70,232,138,.9);flex:none}'
+   +'#detailCard .dState.loc{color:#ffcf8a}#detailCard .dState.loc i{background:#ffb44d;box-shadow:0 0 8px rgba(255,180,77,.8)}'
+   +'#detailCard .dRel{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px}'
+   +'#detailCard .dRel div{display:flex;gap:6px;align-items:baseline;font:400 10.5px "Microsoft YaHei";min-width:0}'
+   +'#detailCard .dRel em{font-style:normal;color:#5f8fae;flex:none;letter-spacing:1px}'
+   +'#detailCard .dRel span{color:#b9d4e0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+   +'@media (max-width:999px){#detailCard{left:10px;right:10px;width:auto;transform:translateY(10px);bottom:72px;max-height:42vh;padding:12px 13px 11px}#detailCard.show{transform:translateY(0)}#detailCard .dKpis{grid-template-columns:repeat(2,1fr)}#detailCard .dRel{grid-template-columns:1fr}}';
+  document.head.appendChild(st);
+  var card=document.createElement('aside');card.id='detailCard';
+  card.innerHTML='<button class="dClose" id="detailClose" title="关闭 (Esc)">&times;</button>'
+   +'<div class="dEyebrow">UNIT DETAIL · 设备与设施资料卡</div>'
+   +'<h3 id="dcTitle"></h3><div class="dChips" id="dcChips"></div>'
+   +'<div class="dKpis" id="dcKpis"></div><div id="dcBody"></div>';
+  document.body.appendChild(card);
+  D.card=card;
+  document.getElementById('detailClose').addEventListener('click',function(){NEXT.selected=null;});
+  // —— 设备注册：补齐 userData.facility 并插入 pickables 最前，射线按距离命中设备本体 ——
+  function reg(o,name){if(!o)return;o.userData.facility=name;NEXT.pickables.unshift(o);}
+  scene.traverse(function(o){
+    if(!o.parent||o.parent!==scene)return;
+    var g=o.geometry;
+    if(o.isGroup&&Math.abs(o.position.x+88)<.01&&[-39,-7,25].indexOf(o.position.z)>=0&&Math.abs(o.scale.x-.92)<.01)reg(o,'流化床');
+    else if(o.isGroup&&Math.abs(o.position.x+51)<.01&&[-39,-7,25].indexOf(o.position.z)>=0&&Math.abs(o.scale.x-1.25)<.01)reg(o,'反应器');
+    else if(o.isGroup&&(Math.abs(o.position.x-16)<.01||Math.abs(o.position.x-29)<.01)&&Math.abs(o.position.z+2)<.01&&Math.abs(o.scale.x-1.55)<.01)reg(o,'精馏塔');
+    else if(o.isMesh&&g&&g.type==='LatheGeometry'&&[45,58,71].indexOf(o.position.x)>=0&&[15,17,19].indexOf(o.position.y)>=0&&Math.abs(o.position.z+4)<.01)reg(o,'冷凝器');
+    else if(o.isMesh&&g&&g.type==='BoxGeometry'&&Math.abs(o.position.z+4)<.01&&[42,48,55,61,68,74].indexOf(o.position.x)>=0&&o.position.y>1&&o.position.y<19)reg(o,'冷凝器');
+  });
+  // —— 补充监听（注册在原 pointerup 之后，不阻止原逻辑）：
+  //  1) 点空白（无命中）收起资料卡；  2) 设备命中后恢复 focusFacility 原定的巡检机位（原本会被 setMode('brain') 的机位覆盖）
+  var rc=new THREE.Raycaster(),pv=new THREE.Vector2(),dn=null;
+  var DEV_POSE={'流化床':[[42,50,70],[-30,24,0]],'反应器':[[35,44,62],[-4,24,0]],'精馏塔':[[86,75,75],[20,24,0]],'冷凝器':[[68,70,40],[20,24,0]]};
+  renderer.domElement.addEventListener('pointerdown',function(e){dn=[e.clientX,e.clientY];});
+  renderer.domElement.addEventListener('pointerup',function(e){
+    if(!dn)return;var moved=Math.hypot(e.clientX-dn[0],e.clientY-dn[1]);dn=null;
+    if(moved>6)return;
+    pv.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);rc.setFromCamera(pv,camera);
+    var hits=rc.intersectObjects(NEXT.pickables,true);
+    if(hits.length){var o=hits[0].object;while(o&&!o.userData.facility)o=o.parent;
+      if(o&&DEV_POSE[o.userData.facility]){var p=DEV_POSE[o.userData.facility];moveCamera(p[0],p[1]);}}
+    else NEXT.selected=null;
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&NEXT.selected)NEXT.selected=null;});
+  // —— 资料数据库（口径与《化工生产线数智化建设方案》一致）——
+  var DB={
+  '流化床':{cat:'主工艺设备 · 反应与流化单元',tag:'FB-101 / FB-102 / FB-103',
+   kpis:[['设计台数','3 台'],['床层温度','约 510 ℃'],['床层压降','波动预警'],['催化剂循环','跑剂预警'],['小脑参数','0.5–2 B'],['响应要求','高频 · 低延迟']],
+   intro:['流化床使催化剂颗粒在气流作用下呈流化态，气固两相充分接触；FB-101 / 102 / 103 三台同构并联，是全厂主工艺链的入口设备。',
+    '上游由原料与催化剂准备厂房连续供料，出口经转移管线送入反应器 R-201 / 202 / 203；床层压降与床层温度是判断流化质量与飞温风险的关键过程量。',
+    '三台布置于反应与流化单元西北侧，共享公用工区与检修通道；z 向跨距约 64 m，管线与鼓风机按台独立配置。'],
+   rel:[['位号','FB-101 / FB-102 / FB-103'],['布置','3 台并联 · 同构'],['上游','原料与催化剂准备厂房'],['下游','反应器 R-201 / 202 / 203'],['所属单元','反应与流化单元'],['挂载小脑','流化床小脑']]},
+  '反应器':{cat:'主工艺设备 · 反应与流化单元',tag:'R-201 / R-202 / R-203',
+   kpis:[['设计台数','3 台'],['夹套温差','+2.3 ℃'],['转化率','软测量'],['选择性','软测量'],['飞温预警','前兆 ≥7 天'],['小脑参数','1–3 B']],
+   intro:['三台大型反应器（R-201 / 202 / 203）承接流化床出口物料完成主反应，夹套控温；R-201 保留局部圆形视镜，可透视内部液位与料面。',
+    '反应器小脑做转化率 / 选择性软测量与异常检测，输出局部操作窗口建议；飞温与热点前兆预警目标提前量 ≥7 天、误报率 ≤5%。',
+    '单台反应器内的判断在小脑闭环；「异常是否由上游原料波动引起」这类跨环节问题上报中枢大脑做联合推理。'],
+   rel:[['位号','R-201 / R-202 / R-203'],['上游','流化床 FB-101 / 102 / 103'],['下游','精馏塔 T-301 / T-302'],['关键监测','温度场 · 夹套温差'],['挂载小脑','反应器小脑'],['所属单元','反应与流化单元']]},
+  '精馏塔':{cat:'主工艺设备 · 分离与冷凝单元',tag:'T-301 / T-302',
+   kpis:[['设计台数','2 塔'],['回流比','2.4 – 2.5'],['塔高','44 / 46 m'],['塔顶塔底组成','软测量'],['液泛预警','夹带监测'],['小脑参数','1–3 B']],
+   intro:['T-301 / T-302 双塔串联完成反应产物的精馏分离：塔顶采出经三级冷凝器组 E-301 / 302 / 303 冷凝，回流罐与再沸器构成塔顶-塔底热循环。',
+    '精馏塔小脑做塔顶 / 塔底组成软测量、液泛与夹带预警，并给出回流比局部优化建议（当前运行区间 2.4 – 2.5）。',
+    '塔体按剖视建模：塔板、降液挡板、人孔法兰与侧线抽出口清晰可辨；双塔热耦合与全厂蒸汽平衡由中枢大脑统筹。'],
+   rel:[['位号','T-301 / T-302'],['上游','反应器 R-201 / 202 / 203'],['下游','冷凝器 E-301 / 302 / 303'],['关键监测','塔板效率 · 灵敏板温度'],['挂载小脑','精馏塔小脑'],['所属单元','分离与冷凝单元']]},
+  '冷凝器':{cat:'主工艺设备 · 三级冷凝',tag:'E-301 / E-302 / E-303',
+   kpis:[['设计台数','3 台 · 串联'],['冷凝负荷','13.4 MW'],['传热效率','逐级跟踪'],['污垢趋势','清洗时机建议'],['冷却介质','循环水'],['小脑参数','0.5–2 B']],
+   intro:['三级冷凝器（E-301 / 302 / 303）沿分离与冷凝辅助厂房外侧逐级抬升排布：卧式容器、双支座支撑，逐级冷凝精馏塔顶采出。',
+    '冷凝器小脑持续跟踪各级传热效率与冷凝温差，监测污垢趋势并给出清洗时机建议；全厂冷公用工程平衡归中枢大脑。',
+    '第三级（E-303）标高最高，与塔顶管线高差最大，检修通道与吊装空间独立设置。'],
+   rel:[['位号','E-301 / E-302 / E-303'],['级配','三级串联 · 逐级冷凝'],['上游','精馏塔 T-301 / T-302'],['关联厂房','分离与冷凝辅助厂房'],['挂载小脑','冷凝器小脑'],['所属单元','分离与冷凝单元']]},
+  '中枢大脑':{cat:'中央智能 · 厂内算力',tag:'PLANT INTELLIGENCE · ON-PREMISE',
+   kpis:[['部署位置','中央控制与算力中心'],['数据边界','数据不出厂'],['核心职责','跨环节耦合推理'],['输出','根因假设 · 证据链'],['下挂对象','7 个端侧小脑'],['状态','在线']],
+   intro:['中枢大脑部署于中央控制与智能算力中心上方，掌握全厂运行图景；当某现象涉及两个以上工段（如塔压异常 + 反应器温度漂移 + 冷凝器传热效率下降）时，由大脑做联合判断。',
+    '大脑输出根因假设排序与证据链；跨环节任务与全局调优由大脑下发，各小脑保留本地监测与报警，通信中断时进入断脑自治。'],
+   rel:[['部署','中央控制与智能算力中心'],['下挂','7 个端侧小脑'],['协同','两级脑 · 脑间契约'],['失效模式','小脑本地自治（断脑自治模式）']]},
+  '公用工程厂房':{cat:'公用工程单元（小脑挂载点）',tag:'UTILITY · PLANT',
+   kpis:[['供应介质','蒸汽 · 循环水 · 仪空气'],['供电','全厂变配电'],['能力','供需预测与调优'],['小脑参数','1–3 B']],
+   intro:['公用工程厂房对应场景中的「公用工程与变配电厂房」，集中供应蒸汽、循环水与仪表空气，并承担全厂变配电。',
+    '公用工程小脑做供需预测与调优建议；全厂公用工程平衡归中枢大脑。'],
+   rel:[['对应建筑','公用工程与变配电厂房'],['服务范围','全厂工艺与配套']]},
+  '质量分析中心':{cat:'质量单元（小脑挂载点）',tag:'QUALITY · PLANT',
+   kpis:[['挂载','质量小脑'],['职责','质量预测 · 归因初筛'],['数据源','化验 + 工况对齐'],['输出','初筛建议']],
+   intro:['质量分析中心对应「质量分析与实验中心」：承担出厂质量化验并与工况对齐，为质量小脑提供标注样本。',
+    '质量预测与归因初筛在小脑侧完成；放行判定与处置仍走既定质量流程。'],
+   rel:[['对应建筑','质量分析与实验中心'],['挂载','质量小脑（QUALITY · PLANT）'],['相邻','中央控制与智能算力中心']]},
+  '安全与报警':{cat:'安全仪表层（小脑挂载点）',tag:'SIS · INDEPENDENT',
+   kpis:[['挂载','安全报警小脑'],['定位','报警初筛 · 泛滥抑制'],['独立性','SIS 独立回路'],['处置边界','仅初筛 · 不作处置']],
+   intro:['安全报警小脑独立于工艺控制回路部署，做报警泛滥抑制与初筛；初筛结果供人复核，不做任何自动处置。',
+    '与消防与应急保障设施联动：处置始终走既定应急流程与作业许可。'],
+   rel:[['关联建筑','消防与应急保障'],['原则','报警只初筛 · 处置走流程'],['独立','通信中断不影响 SIS 本地报警']]},
+  '原料与催化剂准备厂房':{cat:'主工艺配套 · 上游供料',tag:'RAW MATERIAL PREP',
+   kpis:[['建筑尺寸','42 × 82 m'],['屋面','锯齿天窗 · 采光带一致'],['供料对象','流化床 × 3'],['位置','厂区西北侧']],
+   intro:['储存并预处理主工艺原料，完成催化剂配制与输送，向 FB-101 / 102 / 103 三台流化床连续供料。',
+    '厂房与流化床之间设转移管线；供料异常由原料准备侧监测，跨环节影响由中枢大脑评估排产。'],
+   rel:[['下游','流化床 FB-101 / 102 / 103'],['位置','反应与流化单元西侧'],['建模','封闭厂房 · 锯齿屋面']]},
+  '分离与冷凝辅助厂房':{cat:'分离单元配套',tag:'SEPARATION AUX',
+   kpis:[['建筑尺寸','33 × 48 m'],['屋面','监控（monitor）型'],['服务对象','双塔 · 冷凝器 × 3'],['位置','分离单元东侧']],
+   intro:['为精馏塔 T-301 / T-302 与三级冷凝器组提供辅助设备间、管线走廊与检修空间。',
+    '室外三级冷凝器沿厂房外侧逐级排布，支座、管口与吊装通道统一建模。'],
+   rel:[['服务设备','E-301 / 302 / 303 · T-301 / 302'],['相邻','成品仓储与智能装卸（东侧）']]},
+  '中央控制与智能算力中心':{cat:'智能中枢 · 算力底座',tag:'ON-PREMISE AI',
+   kpis:[['承载','中枢大脑'],['数据','不出厂'],['下挂小脑','7 个'],['建筑类型','办公型']],
+   intro:['全厂指挥与算力核心：中枢大脑在此运行，承接各端侧小脑上报，完成跨环节耦合推理与根因假设排序。',
+    '生产数据在厂内治理并服务两级智能体；建筑位于厂区管理区，与质量分析与实验中心相邻。'],
+   rel:[['承载','中枢大脑（PLANT INTELLIGENCE）'],['相邻','质量分析与实验中心'],['演练','断脑自治（local）可用']]},
+  '质量分析与实验中心':{cat:'质量配套 · 化验对齐',tag:'QUALITY LAB',
+   kpis:[['挂载','质量小脑'],['职责','化验 · 工况对齐'],['输出','标注样本 · 初筛'],['建筑类型','办公型']],
+   intro:['承担出厂质量化验与工况对齐，为质量小脑提供标注样本；质量预测与归因初筛在小脑侧完成，放行判定仍走质量流程。'],
+   rel:[['挂载','质量小脑（QUALITY · PLANT）'],['相邻','中央控制与智能算力中心']]},
+  '公用工程与变配电厂房':{cat:'公用工程 · 供配电',tag:'UTILITY & POWER',
+   kpis:[['介质','蒸汽 · 循环水 · 仪空气'],['供电','全厂变配电'],['能力','供需预测与调优'],['屋面','平（flat）型']],
+   intro:['集中供应蒸汽、循环水与仪表空气，并承担全厂变配电；公用工程小脑做供需预测与调优建议。',
+    '全厂公用工程平衡归中枢大脑；小脑只给出本环节的预测与调优建议。'],
+   rel:[['挂载','公用工程小脑（UTILITY · PLANT）'],['服务范围','全厂工艺与配套'],['位置','厂区南侧']]},
+  '成品仓储与智能装卸':{cat:'物流 · 成品',tag:'WAREHOUSE & LOADING',
+   kpis:[['驻场机器人','仓储机器人 W-03'],['职能','包装 · 码盘 · 装车'],['调度','机器人集成数字孪生'],['屋面','监控（monitor）型']],
+   intro:['成品包装、码盘与装车一体化；W-03 仓储机器人在库区盘点与搬运，装卸计划与机器人任务由调度平台统一编排。'],
+   rel:[['驻场机器人','W-03'],['位置','厂区东侧 · 装车区'],['上游','精馏与冷凝单元（成品）']]},
+  '机器人集成调度与机库':{cat:'机器人 · 机库枢纽',tag:'FLEET HUB',
+   kpis:[['在册机器人','7 台'],['职能','充电 · 维保 · 编排'],['上方标识','机器人集成数字孪生调度'],['安全','独立急停 · 人工接管']],
+   intro:['机队驻场枢纽：充电、维保与任务编排；机库上方实时呈现任务、机队、充电与作业许可状态。',
+    '机器人调度平台负责任务编排、交通管制、充电管理与作业许可；独立急停、断链停车与人工接管保留。'],
+   rel:[['在册','R-01 · T-02 · W-03 · M-04 · S-05 · H-01 · H-06'],['调度','任务 / 交通 / 充电 / 许可']]},
+  '厂区综合门禁':{cat:'安保 · 出入管控',tag:'GATE HOUSE',
+   kpis:[['职能','人车登记 · 出入核验'],['联动','电子围栏'],['规模','小型办公型'],['位置','厂区西侧入口']],
+   intro:['厂区常规出入口，人车登记与身份核验；与特种作业电子围栏联动，特种作业机器人 S-05 作业前校验准入。'],
+   rel:[['联动','电子围栏 · 作业许可'],['位置','厂区西侧']]},
+  '消防与应急保障':{cat:'安全 · 应急',tag:'FIRE & EMERGENCY',
+   kpis:[['职能','消防 · 应急物资'],['联动','SIS 独立报警'],['水系统','与水系统共建'],['位置','公用工程区附近']],
+   intro:['消防设施与应急物资储备；安全报警由独立 SIS 小脑做初筛与泛滥抑制——仅初筛、不作处置，处置走既定应急流程。'],
+   rel:[['关联小脑','安全报警小脑（SIS）'],['原则','报警只初筛 · 处置走流程']]},
+  '巡检机器人 R-01':{cat:'移动智能 · 机器人集成调度',tag:'QUADRUPED · ACTIVE',
+   kpis:[['类型','四足巡检'],['状态','在线 · 巡检中'],['路线','反应单元环线'],['安全','独立急停 · 人工接管']],
+   intro:['四足巡检机器人，沿反应与流化单元外围路线自主巡检，复核跑冒滴漏与仪表读数；路线、任务与许可由调度平台同步。'],
+   rel:[['编号','R-01'],['类型','四足 · quadruped'],['路线','反应与流化单元环线']]},
+  '转运 AMR T-02':{cat:'移动智能 · 机器人集成调度',tag:'AMR · IN TRANSIT',
+   kpis:[['类型','厂内转运'],['状态','在线 · 途中'],['路线','纵贯线 · 仓储环线'],['安全','独立急停 · 人工接管']],
+   intro:['AMR 转运机器人，承担厂内备件与物料跨区域配送；在交通管制下穿行管廊与厂区道路，任务由平台编排。'],
+   rel:[['编号','T-02'],['类型','AMR 转运'],['路线','纵贯干线 · 仓储区']]},
+  '仓储机器人 W-03':{cat:'移动智能 · 机器人集成调度',tag:'WAREHOUSE · ACTIVE',
+   kpis:[['类型','仓储管理'],['状态','在线 · 盘点中'],['驻场','成品仓储与智能装卸'],['安全','独立急停 · 人工接管']],
+   intro:['仓储机器人，驻成品库执行盘点与搬运，与装车计划和装卸任务联动。'],
+   rel:[['编号','W-03'],['类型','仓储 · warehouse'],['驻场','成品仓储与智能装卸']]},
+  '检维修机器人 M-04':{cat:'移动智能 · 机器人集成调度',tag:'MAINTENANCE · PERMIT OK',
+   kpis:[['类型','检维修'],['状态','工单已授权'],['路线','机库 · 检修点'],['安全','作业票 · 独立急停']],
+   intro:['检维修机器人，接工单前往机位执行检维修辅助作业；作业票授权后开工，过程受作业许可与电子围栏约束。'],
+   rel:[['编号','M-04'],['类型','检维修'],['状态','工单已授权 · 前往机位']]},
+  '特种作业机器人 S-05':{cat:'移动智能 · 机器人集成调度',tag:'SPECIAL · FENCE OK',
+   kpis:[['类型','特种作业'],['状态','电子围栏 · 准入有效'],['路线','动态任务线'],['安全','作业票 · 独立急停']],
+   intro:['特种作业机器人，在电子围栏内执行许可作业；准入与作业票绑定，门禁与围栏联动校验。'],
+   rel:[['编号','S-05'],['类型','特种作业'],['围栏','准入有效']]},
+  '人形巡检机器人 H-01':{cat:'移动智能 · 机器人集成调度',tag:'HUMANOID · ACTIVE',
+   kpis:[['类型','人形巡检'],['状态','在线'],['路线','主工艺走廊'],['安全','独立急停 · 人工接管']],
+   intro:['人形巡检机器人，沿主工艺走廊巡检，可跨楼梯与检修平台通行，兼顾读表与区域复核。'],
+   rel:[['编号','H-01'],['类型','人形 · humanoid'],['路线','主工艺走廊']]},
+  '人形巡检机器人 H-06':{cat:'移动智能 · 机器人集成调度',tag:'HUMANOID · ACTIVE',
+   kpis:[['类型','人形巡检'],['状态','在线'],['路线','分离单元环线'],['安全','独立急停 · 人工接管']],
+   intro:['人形巡检机器人，负责分离与冷凝单元区域的例行巡检与读表复核。'],
+   rel:[['编号','H-06'],['类型','人形 · humanoid'],['路线','分离单元环线']]}
+  };
+  var BOUNDARY={
+  '流化床':'单台流化床的运行状态归小脑；停工检修对全厂排产的影响上报中枢大脑。',
+  '反应器':'单台反应器内的判断归小脑；「异常是否由上游原料波动引起」归中枢大脑。',
+  '精馏塔':'单塔优化归小脑；双塔热耦合与全厂蒸汽平衡归中枢大脑。',
+  '冷凝器':'单台冷凝器结垢归小脑；全厂冷公用工程平衡归中枢大脑。',
+  '公用工程厂房':'供需预测与调优建议在小脑；全厂公用工程平衡归中枢大脑。',
+  '质量分析中心':'质量预测与归因初筛在小脑；放行判定与处置仍走质量流程。',
+  '安全与报警':'报警初筛与泛滥抑制在小脑；仅初筛、不作处置，处置走 SIS 与人工流程。'
+  };
+  function kpisHTML(a){var h='';for(var i=0;i<a.length;i++)h+='<div><div class="k">'+a[i][0]+'</div><div class="v">'+a[i][1]+'</div></div>';return h;}
+  function brainHTML(sel,lost){
+    var u=null;for(var i=0;i<UNIT_DEFS.length;i++)if(UNIT_DEFS[i].focus===sel){u=UNIT_DEFS[i];break;}
+    if(!u)return'';
+    return'<div class="dSec">本单元小脑<em>EDGE BRAIN</em></div><div class="dBrain"><b>'+u.name+'</b><span class="tag">'+u.tag+'</span>'
+     +'<p>职责：'+u.desc+'。</p>'
+     +(BOUNDARY[sel]?'<p>边界：'+BOUNDARY[sel]+'</p>':'')
+     +'<div class="dState'+(lost?' loc':'')+'"><i></i>'+(lost?'本地自治 · 仅监测与报警，控制动作已冻结':'小脑在线 · 已接入脑间契约，控制动作走批准门')+'</div></div>';
+  }
+  function relHTML(a){if(!a||!a.length)return'';var h='<div class="dSec">关联信息<em>REFERENCES</em></div><div class="dRel">';
+    for(var i=0;i<a.length;i++)h+='<div><em>'+a[i][0]+'</em><span>'+a[i][1]+'</span></div>';return h+'</div>';}
+  D.render=function(){
+    var sel=NEXT.selected,lost=!!NEXT.brainLost;D.key=sel;D.lost=lost;
+    if(!sel){card.classList.remove('show');return;}
+    var e=DB[sel],cat,tag,kpis,intro,rel;
+    if(e){cat=e.cat;tag=e.tag;kpis=e.kpis;intro=e.intro;rel=e.rel;}
+    else{cat='数字孪生对象';tag='';kpis=[['状态','在线 · 数据厂内治理'],['覆盖','几何 · 台账 · 工况'],['服务','中枢大脑 + 端侧小脑']];
+      intro=['「'+sel+'」已纳入全厂数字孪生底座：几何、台账与运行数据统一建模，数据不出厂，服务中枢大脑与各端侧小脑。',
+       '点击主工艺设备（流化床 / 反应器 / 精馏塔 / 冷凝器）、厂房、机器人或大脑节点，可查看对应的详细资料卡。'];
+      rel=[['查看','顶部按钮可切换 总览 / 两级脑 / 机器人 / 断脑自治']];}
+    document.getElementById('dcTitle').textContent=sel;
+    document.getElementById('dcChips').innerHTML='<span class="'+(lost?'amber':'green')+'">'+(lost?'本地自治 · 仅监测报警':'运行中 · 在线')+'</span><span>'+cat+'</span>'+(tag?'<span>'+tag+'</span>':'');
+    document.getElementById('dcKpis').innerHTML=kpisHTML(kpis);
+    var body='';for(var i=0;i<intro.length;i++)body+='<p>'+intro[i]+'</p>';
+    body+=brainHTML(sel,lost);
+    body+=relHTML(rel);
+    document.getElementById('dcBody').innerHTML=body;
+    card.classList.add('show');
+  };
+}
+
+function detailUpdate(dt,t){
+  var D=window.__detail;if(!D||!D.render)return;
+  if(NEXT.selected!==D.key||!!NEXT.brainLost!==D.lost)D.render();
+}
+
+function robotTypesInit(){
+  // ---- patch R: 机型-作业匹配 —— 人形/四足只做巡检；S-05 明确防爆履带特种作业；名牌分层防重叠 ----
+  if(window.__rbR)return;window.__rbR=true;
+  var PLAN={
+    'R-01':{t:'R-01 巡检机器人',s:'QUADRUPED · INSPECTION',ly:15,dx:0,c:'#4ff5e0'},
+    'T-02':{t:'T-02 转运 AMR',s:'AMR · TRANSFER',ly:14,dx:0,c:'#57b8ff'},
+    'W-03':{t:'W-03 仓储机器人',s:'WAREHOUSE · STOCKTAKE',ly:25,dx:0,c:'#7df7a8'},
+    'M-04':{t:'M-04 检维修机器人',s:'WHEELED ARM · MAINTENANCE',ly:21,dx:0,c:'#ffd25e'},
+    'S-05':{t:'S-05 防爆特种作业机器人',s:'EX-PROOF TRACKED · SPECIAL OPS',ly:38,dx:0,c:'#ff9a52'},
+    'H-01':{t:'人形巡检机器人 H-01',s:'HUMANOID PATROL · TRUNK ROAD',ly:20,dx:6,c:'#5fe6ff'},
+    'H-06':{t:'人形巡检机器人 H-06',s:'HUMANOID PATROL · UNIT AREA',ly:30,dx:-6,c:'#5fe6ff'}
+  };
+  function rid(r){var m=/([A-Z]-\d{2})/.exec(r.name||'');return m?m[1]:'';}
+  function repaint(lb,tt,sub,col){
+    var tex=lb.material.map,cv=tex&&tex.image;if(!cv||!cv.getContext)return;
+    var x=cv.getContext('2d');x.clearRect(0,0,512,144);
+    x.fillStyle='rgba(9,27,35,.88)';x.beginPath();x.roundRect(12,10,488,120,12);x.fill();
+    x.strokeStyle=col;x.lineWidth=2;x.stroke();
+    x.textAlign='center';x.fillStyle='#e6f5f2';x.font='600 36px "Microsoft YaHei"';x.fillText(tt,256,60);
+    x.fillStyle=col;x.font='400 22px Bahnschrift';x.fillText(sub,256,101);
+    tex.needsUpdate=true;
+  }
+  for(var i=0;i<NEXT.robots.length;i++){
+    var r=NEXT.robots[i],id=rid(r),p=PLAN[id];if(!p)continue;
+    var fx=r.rbfxOwn||r.rbfx;if(!fx||!fx.userData.lb)continue;
+    var ud=fx.userData;
+    repaint(ud.lb,p.t,p.s,p.c);
+    ud.lb.position.set(p.dx,p.ly,0);
+    if(ud.lead){var len=Math.max(p.ly-9.4,2);ud.lead.scale.y=len;ud.lead.position.y=5.5+len/2;}
+    if(id==='S-05'){r.name=p.t;r.g.userData.facility=p.t;}
+  }
+  // ---- 座舱右面板：机队 7 行按「机型 · 作业」改写 + 机型适配说明块 ----
+  try{
+    var FT={'R-01':'四足 · 巡检（装置区）','T-02':'轮式 AMR · 转运','W-03':'仓储 · 库内盘点','M-04':'轮式机械臂 · 检维修','S-05':'防爆履带 · 特种作业','H-01':'人形 · 巡检（主干道）','H-06':'人形 · 巡检（装置区）'};
+    var fl=document.getElementById('cabFleet');
+    if(fl&&!fl.getAttribute('data-rx')){
+      fl.setAttribute('data-rx','1');
+      var rows=fl.querySelectorAll('.frow');
+      for(var k=0;k<rows.length;k++){
+        var b=rows[k].querySelector('.f1 b'),sp=rows[k].querySelector('.f1 span');
+        if(b&&sp&&FT[b.textContent])sp.textContent=FT[b.textContent];
+      }
+      var tip=document.createElement('div');tip.id='cabTypeMap';
+      tip.style.cssText='margin:2px 16px 8px;padding:8px 10px;background:rgba(79,227,255,.05);border:1px solid rgba(79,227,255,.16);font:400 9.5px/1.9 "Microsoft YaHei";color:#7fa8bc';
+      tip.innerHTML='<b style="color:#8fd4e8;font-weight:600;letter-spacing:1px">机型适配</b> · 人形/四足→巡检 ｜ AMR→转运 ｜ 仓储→库内 ｜ 机械臂→检维修 ｜ 防爆履带→特种作业（高风险区）';
+      fl.parentNode.insertBefore(tip,fl.nextSibling);
+    }
+    // ---- 调度板（<1000px 显示）：7 行机型文案 + 列宽微调 + 机型适配脚注 ----
+    var rb=document.getElementById('robotBoard');
+    if(rb&&!rb.getAttribute('data-rx')){
+      rb.setAttribute('data-rx','1');
+      var GT={'R-01':'四足·巡检','T-02':'AMR·转运','W-03':'仓储·盘点','M-04':'轮式·检维修','S-05':'防爆·特种作业','H-01':'人形·巡检','H-06':'人形·巡检'};
+      var grid=rb.querySelector('.rbGrid');
+      if(grid){
+        var gr=grid.querySelectorAll('div');
+        for(var m=0;m<gr.length;m++){
+          var gb=gr[m].querySelector('b'),gs=gr[m].querySelector('span'),ge=gr[m].querySelector('em');
+          if(gb&&GT[gb.textContent]){
+            gs.textContent=GT[gb.textContent];
+            if(gb.textContent==='S-05'&&ge)ge.textContent='高风险区 · 准入有效';
+          }
+        }
+      }
+      var st=document.createElement('style');
+      st.textContent='.rbGrid>div{grid-template-columns:14px 48px 88px 1fr}';
+      document.head.appendChild(st);
+      var foot=rb.querySelector('.rbFoot');
+      if(foot){var fe=document.createElement('em');fe.textContent='机型适配：人形/四足→巡检 · AMR→转运 · 机械臂→检维修 · 防爆履带→特种作业';foot.appendChild(fe);}
+    }
+  }catch(e){}
+}
+function robotTypesUpdate(dt,t){
+  // patch R: robots 模式说明补写机型适配（setMode 每次切入会重写旧句，故按需替换一次）
+  if(NEXT.mode==='robots'){
+    var md=document.getElementById('modeDesc');
+    if(md&&md.textContent.indexOf('巡检、转运、特种作业')>=0)md.textContent='人形/四足机器人专司巡检，AMR 转运、仓储机器人库内管理，检维修与防爆履带特种作业按机型适配作业场景；路线、任务与许可同步呈现。';
+  }
+}
 function createNextScene(){
   // 关闭上一版的装饰性特效，避免两套视觉语言互相污染
   if(aiCore)aiCore.g.visible=false;
@@ -3804,7 +4119,7 @@ function createNextScene(){
   // 移除旧版弧线和悬浮小脑附属物（按几何与材质特征筛选，不影响设备）
   const remove=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='TubeGeometry'&&o.material&&o.material.isMeshBasicMaterial)remove.push(o);if(o.isMesh&&o.geometry&&['OctahedronGeometry','TorusGeometry'].includes(o.geometry.type)&&o.material&&o.material.isMeshBasicMaterial)remove.push(o);});for(const o of remove)o.visible=false;
   createCampusNext();createBrainHub();createUnitNodes();createProcessRoute();createZoneLabels();createNextUI();bindNextInteraction();
-  createRobotFleet();createMorningArt();industrializeReactors();createModeNarrative();artLighting();artModes();artReactors();artEnv();cabinInit();holxInit();robotV3Init();brainLinkInit();robotsXInit();overviewFXInit();homeView();setMode('overview');window.__setMode=setMode;window.__next=NEXT;
+  createRobotFleet();createMorningArt();industrializeReactors();createModeNarrative();artLighting();artModes();artReactors();artEnv();cabinInit();holxInit();robotV3Init();brainLinkInit();robotsXInit();overviewFXInit();detailInit();robotTypesInit();homeView();setMode('overview');window.__setMode=setMode;window.__next=NEXT;
 }
 /* ========== 远景厂区 ========== */
 let steam = null, beacons = [];
