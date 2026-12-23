@@ -2709,7 +2709,7 @@ function updateNext(dt,t){
   }
   for(const r of NEXT.robots){if(NEXT.mode!=='local')r.t=(r.t+dt*r.speed)%1;const p=r.curve.getPointAt(r.t),q=r.curve.getPointAt((r.t+.002)%1);r.g.position.copy(p);r.g.position.y=.35;r.g.lookAt(q.x,.35,q.z);r.g.rotateY(Math.PI/2);if(r.g.userData.arm)r.g.userData.arm.rotation.y=Math.sin(t*.7+r.phase)*.25;r.g.userData.beacon.material.color.setHex(NEXT.mode==='local'?0xe7ad61:0x66d5c3);if(r.arrows&&NEXT.mode==='robots'){for(let i=0;i<6;i++){const a=r.arrows[i],u=(r.t*4+i/6)%1;const p2=r.curve.getPointAt(u,ART._v2),q2=r.curve.getPointAt((u+.005)%1,ART._v3);a.position.copy(p2);a.position.y=.8;ART._v1.subVectors(q2,p2);if(ART._v1.lengthSq()>1e-6){ART._v1.normalize();a.quaternion.setFromUnitVectors(ART._up,ART._v1);}}}}
   if(NEXT.robotHub)NEXT.robotHub.rotation.y+=dt*.08;
-  if(camAnim){camAnim.u=Math.min(1,(performance.now()-camAnim.start)/1500);const e=camAnim.u*camAnim.u*(3-2*camAnim.u);camera.position.lerpVectors(camAnim.from,camAnim.to,e);controls.target.lerpVectors(camAnim.tf,camAnim.tt,e);if(camAnim.u===1)camAnim=null;}artLightingUpdate(dt,t);artModesUpdate(dt,t);artEnvUpdate(dt,t);cabinUpdate(dt,t);holxUpdate(dt,t);robotV3Update(dt,t);
+  if(camAnim){camAnim.u=Math.min(1,(performance.now()-camAnim.start)/1500);const e=camAnim.u*camAnim.u*(3-2*camAnim.u);camera.position.lerpVectors(camAnim.from,camAnim.to,e);controls.target.lerpVectors(camAnim.tf,camAnim.tt,e);if(camAnim.u===1)camAnim=null;}artLightingUpdate(dt,t);artModesUpdate(dt,t);artEnvUpdate(dt,t);cabinUpdate(dt,t);holxUpdate(dt,t);robotV3Update(dt,t);brainLinkUpdate(dt,t);robotsXUpdate(dt,t);overviewFXUpdate(dt,t);
 }
 function createNextUI(){
   document.getElementById('brand').querySelector('h1').textContent='化工生产基地 · 全流程数字孪生座舱';
@@ -3413,6 +3413,383 @@ function robotV3Update(dt,t){
   }
   if(ART.robotFx)for(let k=0;k<ART.robotFx.length;k++){const g=ART.robotFx[k];g.visible=show;if(show)g.material.opacity=.42+.25*Math.sin(t*2.4+k*1.3);}
 }
+/* ---------- 本轮钩子：脑连线增强 / 机器人增强 / 总览叠加（三个补丁各改各的桩） ---------- */
+function brainLinkInit(){
+// ---- patch A: 两级脑连线增强 ----
+var BL=window.BL=window.BL||{};BL.halos=[];BL.cores=[];BL.glows=[];BL.rings=[];BL.flashV=[];BL.off=[];BL.prevU=[];
+BL._p=new THREE.Vector3();BL._c=new THREE.Color();BL._w=new THREE.Color(0xffffff);
+if(typeof VIEWS!=='undefined'){VIEWS.brain.p=[52,132,290];VIEWS.brain.t=[-42,32,42];}
+BL.hubLabel=null;if(NEXT.core){for(var hc=0;hc<NEXT.core.g.children.length;hc++){var hch=NEXT.core.g.children[hc];if(hch.isSprite){BL.hubLabel=hch;break;}}}
+var rc=document.createElement('canvas');rc.width=rc.height=128;
+var rg2=rc.getContext('2d');rg2.strokeStyle='rgba(255,255,255,1)';rg2.lineWidth=6;rg2.shadowColor='rgba(255,255,255,.9)';rg2.shadowBlur=14;
+rg2.beginPath();rg2.arc(64,64,42,0,Math.PI*2);rg2.stroke();rg2.stroke();
+BL.ringTex=new THREE.CanvasTexture(rc);BL.ringTex.colorSpace=THREE.SRGBColorSpace;
+var NL=NEXT.flows.length;
+for(var i=0;i<NL;i++){
+  var f=NEXT.flows[i];
+  var core=new THREE.Mesh(new THREE.TubeGeometry(f.curve,64,.18,6,false),new THREE.MeshBasicMaterial({color:f.u.color,transparent:true,opacity:.78,depthWrite:false,fog:false}));
+  core.visible=false;scene.add(core);BL.cores.push(core);
+  var halo=new THREE.Mesh(new THREE.TubeGeometry(f.curve,48,.6,6,false),new THREE.MeshBasicMaterial({color:f.u.color,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  halo.visible=false;scene.add(halo);BL.halos.push(halo);
+  var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:DOT_TEX,color:f.u.color,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  glow.position.set(f.u.x,f.u.y+1.2,f.u.z);glow.scale.set(10,10,1);glow.visible=false;scene.add(glow);BL.glows.push(glow);
+  var ring=new THREE.Sprite(new THREE.SpriteMaterial({map:BL.ringTex,color:f.u.color,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  ring.position.set(-118,45.5,82);ring.scale.set(8,8,1);ring.visible=false;scene.add(ring);BL.rings.push(ring);
+  f._ringT=1;BL.flashV.push(0);
+  for(var j=0;j<3;j++){BL.off.push(j/3+i*.11);BL.prevU.push(j/3+i*.11);}
+  BL.off.push(.62+i*.11);BL.prevU.push(.62+i*.11);
+}
+var DN=28,dpos=new Float32Array(NL*DN*3),dcol=new Float32Array(NL*DN*3);
+for(var i=0;i<NL;i++){BL._c.setHex(NEXT.flows[i].u.color);
+  for(var j=0;j<DN;j++){var k=(i*DN+j)*3;dcol[k]=BL._c.r;dcol[k+1]=BL._c.g;dcol[k+2]=BL._c.b;}}
+var dg=new THREE.BufferGeometry();
+dg.setAttribute('position',new THREE.BufferAttribute(dpos,3).setUsage(THREE.DynamicDrawUsage));
+dg.setAttribute('color',new THREE.BufferAttribute(dcol,3));
+BL.dots=new THREE.Points(dg,new THREE.PointsMaterial({map:DOT_TEX,vertexColors:true,size:2.3,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,sizeAttenuation:true}));
+BL.dots.frustumCulled=false;BL.dots.visible=false;scene.add(BL.dots);BL.DN=DN;
+var PN=4,TN=3,ppos=new Float32Array(NL*PN*TN*3),pcol=new Float32Array(NL*PN*TN*3);
+var AMB=new THREE.Color(0xeac77e),tmpc=new THREE.Color();
+var wm=[.8,.35,.12];
+for(var i=0;i<NL;i++){BL._c.setHex(NEXT.flows[i].u.color);
+  for(var j=0;j<PN;j++){for(var s=0;s<TN;s++){var k=((i*PN+j)*TN+s)*3;
+    if(j<PN-1){tmpc.copy(BL._c).lerp(BL._w,wm[s]);}else{tmpc.copy(AMB).lerp(BL._w,.3).multiplyScalar(.6);}
+    pcol[k]=tmpc.r;pcol[k+1]=tmpc.g;pcol[k+2]=tmpc.b;}}}
+var pg=new THREE.BufferGeometry();
+pg.setAttribute('position',new THREE.BufferAttribute(ppos,3).setUsage(THREE.DynamicDrawUsage));
+pg.setAttribute('color',new THREE.BufferAttribute(pcol,3));
+BL.pulses=new THREE.Points(pg,new THREE.PointsMaterial({map:DOT_TEX,vertexColors:true,size:4.6,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,sizeAttenuation:true}));
+BL.pulses.frustumCulled=false;BL.pulses.visible=false;scene.add(BL.pulses);BL.PN=PN;BL.TN=TN;
+var fpos=new Float32Array(NL*3),fcol=new Float32Array(NL*3);
+for(var i=0;i<NL;i++){var a=i*2.39996,el=.42+.14*(i%3);
+  fpos[i*3]=-118+Math.sin(a)*Math.cos(el)*6.4;fpos[i*3+1]=42+Math.sin(el)*6.4;fpos[i*3+2]=82+Math.cos(a)*Math.cos(el)*6.4;}
+var fg=new THREE.BufferGeometry();
+fg.setAttribute('position',new THREE.BufferAttribute(fpos,3));
+fg.setAttribute('color',new THREE.BufferAttribute(fcol,3).setUsage(THREE.DynamicDrawUsage));
+BL.flash=new THREE.Points(fg,new THREE.PointsMaterial({map:DOT_TEX,vertexColors:true,size:7,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,sizeAttenuation:true}));
+BL.flash.frustumCulled=false;BL.flash.visible=false;scene.add(BL.flash);
+BL.shell=new THREE.Mesh(new THREE.SphereGeometry(8.8,32,20),new THREE.MeshBasicMaterial({color:0x8fe8d6,transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+BL.shell.position.set(-118,42,82);BL.shell.visible=false;scene.add(BL.shell);
+}
+function brainLinkUpdate(dt,t){
+// ---- patch A: 两级脑连线增强(逐帧兜底, 模式切换后自动恢复) ----
+if(!BL.dots)return;
+var m=NEXT.mode,brain=m==='brain',ov=m==='overview',enh=brain||ov;
+var NL=NEXT.flows.length;
+if(!enh){
+  for(var i=0;i<NL;i++){
+    BL.cores[i].visible=false;BL.halos[i].visible=false;BL.glows[i].visible=false;BL.rings[i].visible=false;
+    var f=NEXT.flows[i];f.cage.scale.setScalar(1);f.label.scale.set(13.5,3.8,1);
+  }
+  BL.dots.visible=false;BL.pulses.visible=false;BL.flash.visible=false;BL.shell.visible=false;
+  if(NEXT.core){NEXT.core.wire.material.opacity=.23;NEXT.core.orb.material.emissiveIntensity=.8;}
+  return;
+}
+BL.dots.visible=true;BL.pulses.visible=true;BL.flash.visible=brain;BL.shell.visible=true;
+BL.dots.material.size=brain?2.7:2.0;BL.dots.material.opacity=brain?.95:.75;
+BL.pulses.material.size=brain?4.6:3.2;BL.pulses.material.opacity=brain?.95:.6;
+BL.shell.material.opacity=(brain?.11:.045)+.05*Math.sin(t*1.6);
+BL.shell.scale.setScalar(1+.035*Math.sin(t*1.15));
+if(NEXT.core){
+  NEXT.core.wire.material.opacity=brain?.42:.28;
+  NEXT.core.orb.material.emissiveIntensity=brain?1.1:.85;
+  if(BL.hubLabel)BL.hubLabel.scale.set(brain?24:18,brain?6.8:5.1,1);
+  if(brain)NEXT.core.g.scale.setScalar(1.13+.025*Math.sin(t*2.1));
+}
+var darr=BL.dots.geometry.attributes.position.array;
+var parr=BL.pulses.geometry.attributes.position.array;
+var fa=BL.flash.geometry.attributes.color.array;
+for(var i=0;i<NL;i++){
+  var f=NEXT.flows[i];
+  f.pts.visible=false;
+  var core=BL.cores[i],halo=BL.halos[i],glow=BL.glows[i],ring=BL.rings[i];
+  core.visible=true;core.material.color.setHex(f.u.color);core.material.opacity=brain?.85:.48;
+  halo.visible=true;halo.material.color.setHex(f.u.color);halo.material.opacity=brain?.24:.09;
+  f.tube.visible=true;f.tube.material.color.setHex(f.u.color);f.tube.material.opacity=brain?.45:.24;
+  glow.visible=true;glow.material.color.setHex(f.u.color);glow.material.opacity=(brain?.48:.24)+.14*Math.sin(t*2.6+f.phase);
+  if(brain){f.label.scale.set(16.5,4.6,1);f.cage.scale.setScalar(1+.08*Math.sin(t*3+f.phase));}
+  else{f.label.scale.set(13.5,3.8,1);f.cage.scale.setScalar(1);}
+  if(f._ringT<1){
+    f._ringT=Math.min(1,f._ringT+dt*1.5);
+    var e=1-Math.pow(1-f._ringT,2);
+    ring.visible=true;ring.material.color.setHex(f.u.color);ring.material.opacity=(1-e)*(brain?.95:.5);
+    var sc=12+28*e;ring.scale.set(sc,sc,1);
+  }else{ring.visible=false;}
+  var k=i*BL.DN*3;
+  for(var j=0;j<BL.DN;j++){
+    var u=(t*.16+j/BL.DN+f.phase*.05)%1;
+    f.curve.getPoint(u,BL._p);
+    darr[k]=BL._p.x;darr[k+1]=BL._p.y;darr[k+2]=BL._p.z;k+=3;
+  }
+  var pk=i*BL.PN*BL.TN*3;
+  for(var j=0;j<BL.PN;j++){
+    var idx=i*BL.PN+j,u2;
+    if(j<BL.PN-1){u2=(t*.34+BL.off[idx])%1;if(u2<BL.prevU[idx]-.5){f._ringT=0;BL.flashV[i]=1;}}
+    else{u2=1-((t*.25+BL.off[idx])%1);}
+    BL.prevU[idx]=u2;
+    for(var q=0;q<BL.TN;q++){
+      var uu=j<BL.PN-1?Math.max(0,u2-q*.045):Math.min(1,u2+q*.045);
+      f.curve.getPoint(uu,BL._p);
+      parr[pk]=BL._p.x;parr[pk+1]=BL._p.y;parr[pk+2]=BL._p.z;pk+=3;
+    }
+  }
+  BL.flashV[i]=Math.max(0,BL.flashV[i]-dt*1.4);
+  var fv=BL.flashV[i]*(brain?1:.5);
+  BL._c.setHex(f.u.color).lerp(BL._w,.65).multiplyScalar(fv);
+  fa[i*3]=BL._c.r;fa[i*3+1]=BL._c.g;fa[i*3+2]=BL._c.b;
+}
+BL.dots.geometry.attributes.position.needsUpdate=true;
+BL.pulses.geometry.attributes.position.needsUpdate=true;
+BL.flash.geometry.attributes.color.needsUpdate=true;
+}
+function robotsXInit(){
+  if(window.__rxB)return;
+  var X=window.__rxB={group:new THREE.Group(),pins:new THREE.Group(),pinsArr:[],humans:[],tex:null,base:5};
+  scene.add(X.group);scene.add(X.pins);
+  // ---- 光柱渐变贴图（与 v3 同款自下而上渐隐） ----
+  var cv=document.createElement('canvas');cv.width=16;cv.height=128;
+  var cx=cv.getContext('2d');var gr=cx.createLinearGradient(0,128,0,0);
+  gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.4,'rgba(255,255,255,.42)');gr.addColorStop(1,'rgba(255,255,255,0)');
+  cx.fillStyle=gr;cx.fillRect(0,0,16,128);
+  X.tex=new THREE.CanvasTexture(cv);X.tex.colorSpace=THREE.SRGBColorSpace;
+  var HC=0x5fe6ff,HS='#5fe6ff';
+  var bodyMat=new THREE.MeshStandardMaterial({color:0xbfc7cc,metalness:.6,roughness:.38});
+  var jointMat=new THREE.MeshStandardMaterial({color:0x1d2b33,metalness:.4,roughness:.8});
+  var glowMat=new THREE.MeshBasicMaterial({color:HC});
+  var sp=function(r,x,y,z){var m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),jointMat);m.position.set(x,y,z);return m;};
+  // ---- 人形本体：正脸朝 +X（与现有机器人 lookAt+rotateY(PI/2) 约定一致） ----
+  function buildHumanoid(){
+    var g=new THREE.Group(),rig=new THREE.Group();g.add(rig);
+    var legL=new THREE.Group(),legR=new THREE.Group();
+    legL.position.set(0,2.08,.5);legR.position.set(0,2.08,-.5);
+    function leg(grp,side){
+      grp.add(line3([0,0,0],[0,-1.14,.02*side],.155,bodyMat));
+      grp.add(sp(.18,0,-1.14,.02*side));
+      grp.add(line3([0,-1.14,.02*side],[0,-1.86,.06*side],.12,jointMat));
+      grp.add(bx(.74,.16,.36,jointMat,.1,-1.98,.06*side));
+      grp.add(bx(.2,.1,.38,glowMat,.34,-1.9,.06*side));
+    }
+    leg(legL,1);leg(legR,-1);rig.add(legL,legR);
+    rig.add(bx(.92,.44,.92,jointMat,0,2.3,0));
+    rig.add(sp(.21,0,2.56,0));
+    rig.add(bx(1.06,1.36,.86,bodyMat,0,3.32,0));
+    rig.add(bx(.14,.62,.52,glowMat,.54,3.36,0));           // 胸前状态灯
+    rig.add(bx(.3,.92,.62,jointMat,-.64,3.42,0));          // 背部电源包
+    rig.add(line3([-.64,3.88,0],[-.78,4.3,0],.035,jointMat));
+    var tip=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),glowMat);tip.position.set(-.78,4.36,0);rig.add(tip);
+    var armL=new THREE.Group(),armR=new THREE.Group();
+    armL.position.set(0,3.98,.6);armR.position.set(0,3.98,-.6);
+    function arm(grp,scan){
+      grp.add(sp(.24,0,0,0));
+      grp.add(line3([0,0,0],[0,-.88,-.05],.135,bodyMat));
+      grp.add(sp(.17,0,-.88,-.05));
+      grp.add(line3([0,-.88,-.05],[.3,-1.58,-.02],.11,jointMat));
+      grp.add(sp(.15,.3,-1.58,-.02));
+      if(scan){grp.add(bx(.24,.16,.32,jointMat,.44,-1.62,-.02));grp.add(bx(.1,.18,.06,glowMat,.57,-1.62,-.02));}
+    }
+    arm(armL,false);arm(armR,true);rig.add(armL,armR);
+    rig.add(cy(.11,.24,jointMat,0,4.14,0,10));
+    rig.add(bx(.62,.54,.6,bodyMat,0,4.52,0));
+    rig.add(bx(.1,.2,.42,glowMat,.32,4.54,0));             // 面罩条
+    rig.add(bx(.1,.14,.2,jointMat,.32,4.72,0));            // 额部传感器
+    var beacon=cy(.1,.34,glowMat,0,4.98,0,10);rig.add(beacon);
+    g.scale.setScalar(1.6);
+    g.userData.type='humanoid';g.userData.beacon=beacon;
+    g.userData.ring=new THREE.Object3D();g.userData.ring.visible=false;
+    g.userData.label=new THREE.Object3D();g.userData.label.visible=false;
+    g.userData.lead=new THREE.Object3D();g.userData.lead.visible=false;
+    g.userData.pillar=new THREE.Object3D();g.userData.pillar.visible=false;
+    g.userData.rig=rig;g.userData.legL=legL;g.userData.legR=legR;g.userData.armL=armL;g.userData.armR=armR;
+    return g;
+  }
+  // ---- v3 同款特效组：地面光环 + 光柱 + 顶珠 + 名牌（robotV3Init 已跑过，新人形需自建） ----
+  var ringGeo1=new THREE.RingGeometry(5.0,5.9,48),ringGeo2=new THREE.RingGeometry(6.9,8.0,48),arcGeo=new THREE.RingGeometry(9.3,10.3,64,1,0,4.3);
+  var pilGeo=new THREE.CylinderGeometry(3.2,1.6,64,18,1,true);
+  var beGeo=new THREE.OctahedronGeometry(1.15,0),flGeo=new THREE.SphereGeometry(1.5,12,10),leadGeo=new THREE.CylinderGeometry(.09,.09,1,6);
+  function buildFx(r,lblH,labelTxt){
+    var fx=new THREE.Group();X.group.add(fx);r.rbfxOwn=fx;
+    var ud=fx.userData;
+    var mk=function(geo,op){var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:HC,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=.55;fx.add(m);return m;};
+    ud.r1=mk(ringGeo1,.8);ud.r2=mk(ringGeo2,.42);
+    ud.arc=mk(arcGeo,.3);ud.arc.position.y=.62;
+    ud.pil=new THREE.Mesh(pilGeo,new THREE.MeshBasicMaterial({map:X.tex,color:HC,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+    ud.pil.position.y=32;fx.add(ud.pil);
+    ud.fl=new THREE.Mesh(flGeo,new THREE.MeshBasicMaterial({color:HC,transparent:true,opacity:.65,blending:THREE.AdditiveBlending,depthWrite:false}));
+    ud.fl.position.y=64;fx.add(ud.fl);
+    ud.be=new THREE.Mesh(beGeo,new THREE.MeshBasicMaterial({color:HC,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    ud.be.position.y=9.5;fx.add(ud.be);
+    var ly=lblH,len=Math.max(ly-9.4,2);
+    ud.lead=new THREE.Mesh(leadGeo,new THREE.MeshBasicMaterial({color:HC,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));
+    ud.lead.scale.y=len;ud.lead.position.y=5.5+len/2;fx.add(ud.lead);
+    ud.lb=holoText(labelTxt,'HUMANOID PATROL · ACTIVE',HS);
+    ud.lb.scale.set(26,7.3,1);ud.lb.position.set(0,ly,0);fx.add(ud.lb);
+    return fx;
+  }
+  // ---- 新增两台人形巡检机器人（push 进 NEXT.robots，字段与既有 5 台契约一致） ----
+  var specs=[
+    {type:'humanoid',name:'人形巡检机器人 H-01',route:[[-18,33],[28,33],[74,33],[96,38],[96,44],[48,44],[0,44],[-18,38]],speed:.015,phase:.38,ly:18},
+    {type:'humanoid',name:'人形巡检机器人 H-06',route:[[10,36],[10,62],[10,76],[44,76],[66,64],[66,42],[36,34]],speed:.013,phase:.78,ly:22}
+  ];
+  for(var i=0;i<specs.length;i++){
+    var s=specs[i],g=buildHumanoid();
+    scene.add(g);g.userData.facility=s.name;NEXT.pickables.push(g);
+    var pts=s.route.map(function(p){return new THREE.Vector3(p[0],.46,p[1]);});
+    var curve=new THREE.CatmullRomCurve3(pts,true,'catmullrom',.08);
+    var line=new THREE.Mesh(new THREE.TubeGeometry(curve,100,.14,5,true),new THREE.MeshBasicMaterial({color:HC,transparent:true,opacity:.58,depthWrite:false}));
+    line.visible=false;scene.add(line);
+    var r={type:s.type,name:s.name,speed:s.speed,phase:s.phase,g:g,curve:curve,line:line,t:s.phase,route:s.route};
+    NEXT.robots.push(r);
+    var fx=buildFx(r,s.ly,s.name);
+    g.userData.facility=s.name;
+    // 路径流动箭头（与既有 5 台同构，交由 updateNext / robotV3Update / artModesUpdate 驱动）
+    r.arrows=[];
+    for(var k=0;k<6;k++){var cone=new THREE.Mesh(new THREE.ConeGeometry(.38,1.05,4),new THREE.MeshBasicMaterial({color:HC,transparent:true,opacity:.95,depthWrite:false}));cone.scale.setScalar(2.4);cone.visible=false;ART.arrows.add(cone);r.arrows.push(cone);}
+    X.humans.push({r:r,fx:fx,ph:s.phase*6.28,legL:g.userData.legL,legR:g.userData.legR,armL:g.userData.armL,armR:g.userData.armR,rig:g.userData.rig});
+  }
+  // ---- 总览定位钉：7 台机器人各一枚（高空倒锥 + 菱形 + 垂线 + 下行点名环），仅 overview 显示 ----
+  var PTC={quadruped:0x4ff5e0,amr:0x57b8ff,warehouse:0x7df7a8,maintenance:0xffd25e,special:0xff9a52,humanoid:HC};
+  var PH=[70,78,74,84,80,88,92];
+  var pinLineGeo=new THREE.CylinderGeometry(.13,.13,1,6),pinConeGeo=new THREE.ConeGeometry(1.9,3.6,4),pinOctGeo=new THREE.OctahedronGeometry(1.15,0),pinRingGeo=new THREE.TorusGeometry(1.5,.08,6,28);
+  for(var p=0;p<NEXT.robots.length&&p<7;p++){
+    var rr=NEXT.robots[p],tc=PTC[rr.type]||HC,h=PH[p]||76;
+    var pg=new THREE.Group();
+    var lm=new THREE.Mesh(pinLineGeo,new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false}));
+    lm.scale.y=h-3;lm.position.y=1.5+(h-3)/2;pg.add(lm);
+    var cm=new THREE.Mesh(pinConeGeo,new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+    cm.rotation.x=Math.PI;cm.position.y=h;pg.add(cm);
+    var om=new THREE.Mesh(pinOctGeo,new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+    om.position.y=h+2.7;pg.add(om);
+    var rm=new THREE.Mesh(pinRingGeo,new THREE.MeshBasicMaterial({color:tc,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));
+    rm.rotation.x=Math.PI/2;pg.add(rm);
+    X.pins.add(pg);X.pinsArr.push({g:pg,cone:cm,oct:om,ring:rm,line:lm,h:h,ph:p*1.37});
+  }
+  // ---- UI：机队 5→7（座舱右面板 + 机器人调度板），仅改 DOM 不动源码 ----
+  try{
+    var C=window.__cabin;
+    if(C&&C.ok){
+      var st1=document.querySelector('#cabRight .fstats div b');
+      if(st1)st1.textContent='07';
+      var fl=document.getElementById('cabFleet');
+      if(fl&&!fl.getAttribute('data-hx')){
+        fl.setAttribute('data-hx','1');
+        var rows=[['H-01','人形巡检','主干道 · 巡线中'],['H-06','人形巡检','装置区 · 巡线中']];
+        for(var q=0;q<rows.length;q++){
+          var row=document.createElement('div');row.className='frow';
+          row.innerHTML='<i class="fdot c0"></i><div class="fmain"><div class="f1"><b>'+rows[q][0]+'</b><span>'+rows[q][1]+'</span><em>'+rows[q][2]+'</em></div><div class="fbar"><i></i></div></div>';
+          fl.appendChild(row);
+          if(C.bars&&C.bsp&&C.bph){C.bars.push(row.querySelector('.fbar i'));C.bsp.push(.05);C.bph.push(q?.35:.62);}
+        }
+      }
+    }
+    var rb=document.getElementById('robotBoard');
+    if(rb&&!rb.getAttribute('data-hx')){
+      rb.setAttribute('data-hx','1');
+      var sm=rb.querySelector('.rbSummary b');if(sm)sm.textContent='07';
+      var hd=rb.querySelector('.rbHead b');if(hd)hd.textContent='7 / 7 在线';
+      var grid=rb.querySelector('.rbGrid');
+      if(grid){
+        var add=function(id,em){var d=document.createElement('div');d.innerHTML='<i class="cyan"></i><b>'+id+'</b><span>人形巡检</span><em>'+em+'</em>';grid.appendChild(d);};
+        add('H-01','主干道 · 巡线中');add('H-06','装置区 · 巡线中');
+      }
+    }
+  }catch(e){}
+}
+function robotsXUpdate(dt,t){
+  var X=window.__rxB;if(!X)return;
+  var mode=NEXT.mode,local=mode==='local',robots=mode==='robots',show=!local;
+  X.group.visible=show;
+  X.pins.visible=(mode==='overview');
+  var i,k;
+  for(i=0;i<X.humans.length;i++){
+    var h=X.humans[i],r=h.r,fx=h.fx,ud=fx.userData;
+    fx.position.set(r.g.position.x,0,r.g.position.z);
+    k=X.base+i;
+    ud.pil.material.opacity=.62+.2*Math.sin(t*2.1+k*1.7);
+    ud.pil.scale.setScalar(1+.05*Math.sin(t*1.8+k));
+    ud.be.position.y=9.5+Math.sin(t*2.6+k*1.3)*1.1;
+    ud.be.rotation.y+=dt*2.4;
+    ud.be.scale.setScalar(1+.18*Math.sin(t*3.4+k*2.1));
+    ud.fl.scale.setScalar(.85+.22*Math.sin(t*3.2+k*1.6));
+    ud.r1.material.opacity=.6+.22*Math.sin(t*3+k*1.1);
+    ud.r2.scale.setScalar(1+.07*Math.sin(t*2.4+k*1.9));
+    ud.arc.rotation.z+=dt*(.55+k*.08);
+    ud.arc.scale.setScalar(1+.12*Math.sin(t*3+k));
+    ud.lead.material.opacity=.4+.18*Math.sin(t*2.6+k);
+    if(ud.lb){var dx=camera.position.x-r.g.position.x,dy=camera.position.y-14,dz=camera.position.z-r.g.position.z;
+      var d=Math.sqrt(dx*dx+dy*dy+dz*dz),_k=Math.min(1,Math.max(0,(d-80)/90));
+      ud.lb.material.opacity=_k;ud.lb.visible=_k>0.03;ud.lb.scale.set(26*(0.55+0.45*_k),7.3*(0.55+0.45*_k),1);}
+    r.line.visible=show;
+    r.line.material.opacity=robots?.9:.45;
+    // 行走摆动：双腿交替、双臂反相，躯干轻微起伏
+    var w=Math.sin(t*4.6+h.ph);
+    h.legL.rotation.x=w*.3;h.legR.rotation.x=-w*.3;
+    h.armL.rotation.x=-w*.24;h.armR.rotation.x=w*.24;
+    h.rig.position.y=Math.abs(Math.sin(t*4.6+h.ph))*.09;
+  }
+  if(X.pins.visible){
+    for(i=0;i<X.pinsArr.length;i++){
+      var pp=X.pinsArr[i],rr2=NEXT.robots[i];
+      if(!rr2)continue;
+      pp.g.position.set(rr2.g.position.x,0,rr2.g.position.z);
+      pp.line.material.opacity=.3+.14*Math.sin(t*1.6+pp.ph*2);
+      pp.cone.material.opacity=.7+.25*Math.sin(t*2.2+pp.ph*3);
+      pp.oct.rotation.y+=dt*.9;
+      pp.oct.position.y=pp.h+2.7+Math.sin(t*1.8+pp.ph)*.5;
+      var fr=(t*.42+pp.ph)%1;
+      pp.ring.position.y=3+(pp.h-3)*(1-fr);
+      pp.ring.material.opacity=.55*(1-fr)+.08;
+      pp.ring.scale.setScalar(1+fr*.6);
+    }
+  }
+}
+
+function overviewFXInit(){
+  // C: 总览默认机位重新构图——中枢大脑(西端)收进中央可视区,机位略拉近
+  VIEWS.overview.p=[275,230,330];VIEWS.overview.t=[10,18,62];
+  const bx=-118,by=42,bz=82;
+  const g=new THREE.Group();window.__ovFX={g,pulses:[],caps:[],pillars:[],halo1:null,halo2:null,beam:null};
+  // 大脑:脑心高度双层光环(地面版会被罐区遮挡,挂在 y=42 与脑同层)
+  const h1=new THREE.Mesh(new THREE.RingGeometry(12.6,14.2,64),new THREE.MeshBasicMaterial({color:0x5fd7c8,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  h1.rotation.x=-Math.PI/2;h1.position.set(bx,by,bz);g.add(h1);window.__ovFX.halo1=h1;
+  const h2=new THREE.Mesh(new THREE.RingGeometry(16.4,17,64),new THREE.MeshBasicMaterial({color:0xeab663,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  h2.rotation.x=-Math.PI/2;h2.position.set(bx,by,bz);g.add(h2);window.__ovFX.halo2=h2;
+  // 大脑:空中广播脉冲圈(雷达波从大脑扫向全厂=小脑方向)
+  for(let i=0;i<2;i++){
+    const pr=new THREE.Mesh(new THREE.RingGeometry(58,60,64),new THREE.MeshBasicMaterial({color:0x7ce0cd,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+    pr.rotation.x=-Math.PI/2;pr.position.set(bx,by-2,bz);g.add(pr);window.__ovFX.pulses.push(pr);
+  }
+  // 大脑:竖直引导光柱(远机位锚定,贯穿地面到脑心)
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.8,3,42,16,1,true),new THREE.MeshBasicMaterial({color:0x6fdacd,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  beam.position.set(bx,21,bz);g.add(beam);window.__ovFX.beam=beam;
+  // 7 小脑:定位光柱+顶部信标(总览默认脑节点隐藏,此层补出两级脑架构)
+  UNIT_DEFS.forEach((u,i)=>{
+    const h=u.y+10;
+    const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.6,.95,h,6,1,true),new THREE.MeshBasicMaterial({color:u.color,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+    pillar.position.set(u.x,h*.5,u.z);g.add(pillar);window.__ovFX.pillars.push(pillar);
+    const cap=new THREE.Mesh(new THREE.OctahedronGeometry(1.6,0),new THREE.MeshBasicMaterial({color:u.color,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    cap.position.set(u.x,u.y,u.z);g.add(cap);window.__ovFX.caps.push(cap);
+  });
+  g.visible=false;scene.add(g);
+}
+
+
+function overviewFXUpdate(dt,t){
+  const F=window.__ovFX;if(!F)return;
+  const on=NEXT.mode==='overview';
+  if(F.g.visible!==on)F.g.visible=on;
+  if(!on)return;
+  F.halo1.rotation.z+=dt*.25;F.halo1.material.opacity=.34+.1*Math.sin(t*1.1);
+  F.halo2.rotation.z-=dt*.18;F.halo2.material.opacity=.22+.09*Math.sin(t*.9+1.7);
+  F.beam.material.opacity=.14+.06*Math.sin(t*.8);
+  for(let i=0;i<F.pulses.length;i++){
+    const u=(t*.2+i*.5)%1,s=.3+u*1.9;F.pulses[i].scale.setScalar(s);
+    F.pulses[i].material.opacity=(1-u)*.5;
+  }
+  for(let i=0;i<F.caps.length;i++){
+    const c=F.caps[i];c.rotation.y=t*.9+i*1.3;c.position.y=UNIT_DEFS[i].y+.6+Math.sin(t*1.5+i)*.7;
+    F.pillars[i].material.opacity=.16+.07*Math.sin(t*1.3+i*.8);
+  }
+}
+
 function createNextScene(){
   // 关闭上一版的装饰性特效，避免两套视觉语言互相污染
   if(aiCore)aiCore.g.visible=false;
@@ -3427,7 +3804,7 @@ function createNextScene(){
   // 移除旧版弧线和悬浮小脑附属物（按几何与材质特征筛选，不影响设备）
   const remove=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='TubeGeometry'&&o.material&&o.material.isMeshBasicMaterial)remove.push(o);if(o.isMesh&&o.geometry&&['OctahedronGeometry','TorusGeometry'].includes(o.geometry.type)&&o.material&&o.material.isMeshBasicMaterial)remove.push(o);});for(const o of remove)o.visible=false;
   createCampusNext();createBrainHub();createUnitNodes();createProcessRoute();createZoneLabels();createNextUI();bindNextInteraction();
-  createRobotFleet();createMorningArt();industrializeReactors();createModeNarrative();artLighting();artModes();artReactors();artEnv();cabinInit();holxInit();robotV3Init();homeView();setMode('overview');window.__setMode=setMode;window.__next=NEXT;
+  createRobotFleet();createMorningArt();industrializeReactors();createModeNarrative();artLighting();artModes();artReactors();artEnv();cabinInit();holxInit();robotV3Init();brainLinkInit();robotsXInit();overviewFXInit();homeView();setMode('overview');window.__setMode=setMode;window.__next=NEXT;
 }
 /* ========== 远景厂区 ========== */
 let steam = null, beacons = [];
